@@ -199,3 +199,20 @@ And one note on the look. Coins are currency, not a game's icon. Right now on th
 
 Next is feat/frontend-store as planned: the game picker, the offer list with filters in the URL, infinite scroll, skeletons, cards with the game badge, coin art and the bonus badge, countdowns, the reservation page, the redirect to the provider and the post-payment page, My purchases, and all the error states. At the end, do a manual walkthrough in the browser of the scenarios from the plan: a drop opens during the demo, a purchase, a duplicate webhook via the demo button, a reservation expiring, and a resold drop ending in refund_required. As usual: commit as you go, tests and mutation checks, push the branch and stop so I can look at the store in the browser.
 ```
+
+## Prompt 18
+
+```text
+Great work, especially the walkthrough of the five scenarios in the browser. I've looked at the store, it's good overall, and fine on mobile too. One addition before merging: for the fifth scenario you had to edit the database by hand, and at the live session I may be asked to show refund_required. Add one live offer with stock 1 to the seed, for example a rare car, so "sold out" and a late payment after a resale can be shown right in the UI without touching the database. Describe this scenario step by step in "Demo tips" in the README, together with a short window through RESERVATION_TTL_MINUTES. Then merge feat/frontend-store into main and push.
+Next is a feat/store-polish branch; the admin page comes after it.
+Search. Substring search on the backend, the 300 ms debounce, skeletons and cancelling stale requests are already there, we keep them. Add:
+
+* typo tolerance through the same pg_trgm: if there are no exact matches, show the closest ones by similarity, labeled "did you mean";
+* highlighting of the matched part in the card's name;
+* a small spinner in the search field while the request is running, and clearing the field with Esc.
+
+No flicker. The spinner and the skeletons must not flash: if the response comes back really fast, roughly under 150 ms, they don't show at all, and once they've appeared, they stay for at least 300 ms. The first time I clicked "Live now only", the whole page flashed. Find out what re-renders there and why, check for unnecessary re-renders, and make filter changes smooth: for example, keep the old results until the new ones arrive, with a subtle loading cue, instead of the whole grid instantly turning into skeletons. Plus a careful entrance for the cards: a light staggered fade-up, short and restrained, so it looks premium, nothing over the top. Respect prefers-reduced-motion. Pin it down with a test that a filter change doesn't re-render more than it should.
+Small layout things. In the Game dropdown the arrow is pressed against the right border, which looks bad: give it proper padding, the same for every select. We keep the native date picker for now; we'll do a custom one in the design refresh step.
+I've checked mobile visually and it looks fine, but after these changes check narrow screens yourself too.
+As usual: commit as you go, tests and mutation checks, push the branch and stop so I can look in the browser.
+```
