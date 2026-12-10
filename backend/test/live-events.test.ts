@@ -224,6 +224,58 @@ describe('live updates (SSE + LISTEN/NOTIFY)', () => {
     await reserve(deps(), { offerId, playerId: bob, quantity: 1 });
     expect((await client.waitFor(isStock(offerId))).data).toMatchObject({ available: 1 });
   });
+  it('a new drop is announced to every stream, also anonymous ones and on other instances', async () => {
+    const a = await server();
+    const b = await server();
+    const anonymousOnB = await open(b.url);
+    await anonymousOnB.waitFor((e) => e.event === 'hello');
+
+    // An admin creates the drop through instance A's admin route.
+    const [adminId] = (await createPlayers(db, 1, T0, 'live-admin')) as [string];
+    await db.query(`UPDATE players SET role = 'admin' WHERE id = $1`, [adminId]);
+    const [token] = (await createSessions(db, [adminId], T0)) as [string];
+    await db.query(
+      `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, created_at)
+       VALUES ('test-game', 'Art source', 'skin', 100, '/images/offers/test-game/art.jpg', $1, 1, $1)`,
+      [T0],
+    );
+    const res = await a.app.inject({
+      method: 'POST',
+      url: '/api/admin/offers',
+      headers: { cookie: `dv_session=${token}` },
+      payload: {
+        gameId: 'test-game',
+        name: 'Brand new drop',
+        category: 'skin',
+        priceCents: 999,
+        stock: 7,
+        opensAt: T0.toISOString(),
+        imageUrl: '/images/offers/test-game/art.jpg',
+        coins: null,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const offerId = res.json().offer.id as string;
+    await anonymousOnB.waitFor((e) => e.event === 'offer' && e.data.offerId === offerId);
+  });
+
+  it('a rolled-back insert announces nothing', async () => {
+    const { url } = await server();
+    const client = await open(url);
+    await client.waitFor((e) => e.event === 'hello');
+    await withTransaction(db, async (tx) => {
+      await tx.query(
+        `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, coins, created_at)
+         VALUES ('test-game', 'Never', 'currency_pack', 100, $1, 1, 100, $1)`,
+        [T0],
+      );
+      throw new Error('rollback');
+    }).catch(() => undefined);
+    const committed = await createOffer(db, { stock: 1, opensAt: T0, now: T0, name: 'Committed' });
+    await client.waitFor((e) => e.event === 'offer');
+    expect(client.events.filter((e) => e.event === 'offer').map((e) => e.data.offerId)).toEqual([committed]);
+  });
+
   describe('streams are bound to the session (from review)', () => {
     const cookie = (token: string) => ({ cookie: `dv_session=${token}` });
     const stillOpen = async (clients: SseClient[]) => {

@@ -56,6 +56,23 @@ window.
 | --- | --- |
 | `alice` | `alice-pass` |
 | `bob` | `bob-pass` |
+| `admin` | `admin-pass` (admin page) |
+
+## Admin page
+
+Log in as `admin` and open **Admin** in the header (`/admin`). It is deliberately minimal:
+
+- **Create a drop:** game, name, category, price, stock, opening time, an image picked from
+  that game's existing art (no uploads), and coins (required for a coin pack, optional bonus
+  for a bundle, none for a car; the same rules as the database constraints). The new drop
+  appears for players at once, without a reload.
+- **All orders** of all players, newest first, with **Refund required** highlighted and a
+  filter for those.
+
+No editing or deleting. The role is checked on the server for every admin request (401 when
+logged out, 403 for a player); login throttling and the CSRF check apply as everywhere.
+The admin account is created by the seed, so a database from before it existed needs
+`docker compose down -v` once.
 
 ## API at a glance
 
@@ -69,6 +86,7 @@ window.
 | `POST /api/reservations/:id/checkout` | Get the signed pay link |
 | `GET /api/payments/:id` | Payment status (set only by the webhook) |
 | `GET /api/me/purchases` | My purchases |
+| `GET /api/admin/images`, `POST /api/admin/offers`, `GET /api/admin/orders` | Admin only: images per game, create a drop, all orders (`status`, `limit`, `cursor`) |
 
 Live updates use one SSE connection per browser tab. Over plain HTTP/1.1 a browser allows
 about 6 connections per origin, so with many tabs of the store open, further requests from

@@ -105,7 +105,7 @@ describe('login page', () => {
     await screen.findByLabelText('Player name');
     await fill('alice', 'alice-pass');
     await waitFor(() => expect(router.state.location.pathname).toBe('/purchases'));
-    expect(qc.getQueryData(queryKeys.me)).toEqual(ALICE);
+    expect(qc.getQueryData(queryKeys.me)).toEqual({ ...ALICE, role: 'player' });
   });
 });
 
@@ -155,6 +155,21 @@ describe('LiveProvider', () => {
     act(() => FakeEventSource.latest().emit('hello', { serverTime: T }));
     expect(qc.getQueryState([...queryKeys.offers, 'all'])?.isInvalidated).toBe(true);
     expect(liveStock.get(OFFER_ID)).toBeUndefined();
+  });
+
+  it('a new drop (offer event) re-fetches every offer list, without a reload', async () => {
+    const qc = setup(null);
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+    const es = FakeEventSource.latest();
+    act(() => es.emit('hello', { serverTime: T }));
+    qc.setQueryData([...queryKeys.offers, 'all'], { pages: [] });
+    qc.setQueryData([...queryKeys.offers, 'live'], { pages: [] });
+    qc.setQueryData(queryKeys.purchases, { pages: [] });
+
+    act(() => es.emit('offer', { offerId: OFFER_ID, serverTime: T }));
+    expect(qc.getQueryState([...queryKeys.offers, 'all'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState([...queryKeys.offers, 'live'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(queryKeys.purchases)?.isInvalidated).toBe(false);
   });
 
   it('re-opens the stream when the session changes (login, logout)', async () => {

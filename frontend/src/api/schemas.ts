@@ -27,6 +27,8 @@ export const playerSchema = z.object({
   id: z.uuid(),
   username: z.string(),
   displayName: z.string(),
+  // Only decides what the UI shows; the server checks the role on every admin request.
+  role: z.enum(['player', 'admin']).default('player'),
 });
 export type Player = z.infer<typeof playerSchema>;
 export const meSchema = z.object({ player: playerSchema });
@@ -133,11 +135,41 @@ export const purchaseSchema = z.object({
 export type Purchase = z.infer<typeof purchaseSchema>;
 export const purchasesPageSchema = z.object({ purchases: z.array(purchaseSchema), nextCursor: z.string().nullable() });
 
+// ----- admin -----
+
+export const adminImagesSchema = z.object({
+  games: z.array(
+    z.object({
+      gameId: z.string(),
+      images: z.array(z.object({ url: assetUrl, path: z.string(), usedBy: z.string() })),
+    }),
+  ),
+});
+export type AdminImages = z.infer<typeof adminImagesSchema>['games'];
+
+export const createdDropSchema = z.object({ offer: z.object({ id: z.uuid(), name: z.string() }) });
+
+export const adminOrderSchema = z.object({
+  id: z.uuid(),
+  playerUsername: z.string(),
+  playerName: z.string(),
+  offerName: z.string(),
+  gameName: z.string(),
+  quantity: z.number().int().min(1),
+  amountCents: z.number().int().positive(),
+  status: z.enum(['confirmed', 'refund_required']),
+  createdAt: isoDate,
+});
+export type AdminOrder = z.infer<typeof adminOrderSchema>;
+export const adminOrdersPageSchema = z.object({ orders: z.array(adminOrderSchema), nextCursor: z.string().nullable() });
+
 /** Error bodies: always { error: CODE }, sometimes with more. */
 export const errorBodySchema = z.object({
   error: z.string(),
   message: z.string().optional(),
   reservationId: z.uuid().optional(),
+  // Validation errors: which field is wrong and why (e.g. the admin's create form).
+  issues: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
 });
 
 // ----- live events (SSE) -----
@@ -147,9 +179,11 @@ export const liveEventSchemas = {
   resync: z.object({ serverTime: isoDate }),
   stock: z.object({ offerId: z.uuid(), available: z.number().int().nonnegative(), serverTime: isoDate }),
   payment: z.object({ paymentId: z.uuid(), status: paymentStatus, order: orderSchema.nullable() }),
+  offer: z.object({ offerId: z.uuid(), serverTime: isoDate }),
 } as const;
 
 export type LiveEvent =
+  | { type: 'offer'; data: z.infer<(typeof liveEventSchemas)['offer']> }
   | { type: 'hello'; data: z.infer<(typeof liveEventSchemas)['hello']> }
   | { type: 'resync'; data: z.infer<(typeof liveEventSchemas)['resync']> }
   | { type: 'stock'; data: z.infer<(typeof liveEventSchemas)['stock']> }

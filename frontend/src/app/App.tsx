@@ -72,6 +72,20 @@ const router = createBrowserRouter([
           </RequireAuth>
         ),
       },
+      {
+        path: '/admin',
+        // Loaded on demand: players never download the admin code.
+        lazy: async () => {
+          const { AdminPage } = await import('../admin/AdminPage');
+          return {
+            element: (
+              <RequireAuth admin>
+                <AdminPage />
+              </RequireAuth>
+            ),
+          };
+        },
+      },
       { path: '*', element: <NotFound /> },
     ],
   },

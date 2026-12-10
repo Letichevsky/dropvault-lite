@@ -31,6 +31,7 @@ export function useLiveStatus(): LiveStatus {
  *  - stock: update exactly one offer in the live stock store (only that card re-renders);
  *  - payment: update that payment's cached status, refresh My purchases once there is an
  *    order.
+ *  - offer: a new drop was created: re-fetch the offer lists.
  * The stream is (re)opened whenever the session changes, so it is bound to the new session.
  */
 export function LiveProvider({ children }: { children: ReactNode }) {
@@ -59,6 +60,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           }
           return;
         }
+        case 'offer':
+          // A new drop: re-fetch the lists. Which lists it belongs in depends on each list's
+          // filters, so the server sends no data. The previous results stay on screen while
+          // the lists reload (keepPreviousData), so the new card simply appears.
+          void qc.invalidateQueries({ queryKey: queryKeys.offers });
+          return;
         case 'stock':
           liveStock.update(event.data.offerId, {
             available: event.data.available,
