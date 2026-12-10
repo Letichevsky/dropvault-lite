@@ -203,6 +203,8 @@ describe('offer list API', () => {
       await offer('Porsche 911 992', min(-90));
       await offer('Nissan Skyline R34', min(-5), { game: 'beta' });
       await offer('BMW M3 E46', min(-5));
+      // Shares letters with "xyzzy" (word similarity ~0.17): only the threshold keeps it out.
+      await offer('BMW X5 G05', min(-5));
     });
 
     const search = async (query: Record<string, string>) => {
