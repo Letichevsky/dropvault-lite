@@ -33,10 +33,22 @@ in `DECISIONS.md`).
   parallel requests, so it can be explained live.
 - **2026-12-10. Live stock (optional): not decided yet.** Polling vs SSE will be compared
   when we reach the optional items.
+- **2026-12-10. Clock rule is enforced by ESLint, not just by convention.** `no-restricted-syntax`
+  flags `Date.now()` and `new Date()` (no arguments) everywhere in the backend except
+  `src/clock.ts`. `new Date(value)` (parsing) stays allowed. `NOW()` in SQL is still a
+  review-only rule.
+- **2026-12-10. One backend image for running and testing.** The image keeps dev
+  dependencies so `docker compose run --rm -e NODE_ENV=test backend npm test` works without
+  Node on the host.
+- **2026-12-10. Commit cadence changed.** From `feat/db-schema` on, Claude commits on the
+  feature branch as it goes; merging into `main` and pushing still need an explicit command.
+  `CLAUDE.md` updated accordingly.
 
 ## Problems and solutions
 
-_None yet._
+- **2026-12-10. TypeScript 7 vs typescript-eslint.** The latest TypeScript is 7.0.2, but
+  `typescript-eslint` 8.75 supports `typescript >=4.8.4 <6.1.0`. Pinned `typescript@~6.0.3`
+  so linting works. Checked via the peer dependency range before installing.
 
 ## AI mistakes caught
 

@@ -46,13 +46,15 @@ invariants and must be covered by tests.
 
 ## Git
 
-- Never `git commit` or `git push` without an explicit instruction from the user
-  ("commit", "push"). The instruction applies only to the step it was given for.
+- On a feature branch, commit as you go: small commits while the step is in progress.
+- Never merge into `main` and never `git push` without an explicit instruction from the
+  user. At the end of each step, stop and show the result before merging.
+- Never commit directly to `main` (the initial docs commit was the only exception).
 - Work on feature branches (`feat/...`, `fix/...`, `chore/...`, `docs/...`, `test/...`).
 - Small, clear commits with conventional-style messages (`feat: ...`, `fix: ...`).
 - Merge into `main` with `git merge --no-ff`. Never squash. Never rewrite pushed history.
-- Workflow: edit → verify (tests / lint / build) → leave changes uncommitted → list the
-  touched files → wait for the user's command.
+- Workflow per step: branch → edit → verify (tests / lint / build) → commit → repeat →
+  summarize the step → wait for the user's command to merge.
 
 ## Working with the user
 
@@ -77,4 +79,7 @@ invariants and must be covered by tests.
 
 ## Commands
 
-To be filled in once the project skeleton exists.
+- Start everything: `docker compose up --build`
+- Backend tests in Docker: `docker compose run --rm -e NODE_ENV=test backend npm test`
+- Backend locally (from `backend/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`
+- Health check: `curl localhost:3000/api/health`
