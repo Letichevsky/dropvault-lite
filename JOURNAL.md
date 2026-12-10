@@ -105,6 +105,28 @@ in `DECISIONS.md`).
   and the webhook handler, so it is written in `feat/checkout-webhook`.
 - **2026-12-10. Tests are checked by mutation.** For each required test the protection was
   removed temporarily (stock condition, lazy expiry call) to see the test fail, then restored.
+- **2026-12-10. Offer list computes free stock on read** without counting reservations whose
+  window has already ended (to be implemented in the offer list step), so displayed stock
+  does not lag behind the sweeper.
+- **2026-12-10. Checkout and webhook (`feat/checkout-webhook`).** All counter-changing
+  statements moved to `src/inventory/stock.ts`; reserve and the late webhook share
+  `takeUnits` (the one conditional UPDATE). Checkout uses `INSERT ... ON CONFLICT
+  (reservation_id) DO NOTHING` + read on retry. Webhook: event id insert in the same
+  transaction → offer lock → payment and reservation lock → state machine. Details in
+  `DECISIONS.md` 3.
+- **2026-12-10. Webhook HTTP contract.** `POST /api/webhooks/payments`
+  `{event_id, payment_id, status}`; extra fields ignored for forward compatibility; 16 KB body
+  limit; JSON only. 200 for processed and duplicate, 400/415 invalid, 404 unknown payment,
+  409 event id conflict, 500 lets the provider retry.
+- **2026-12-10. Mock provider as a separate service** (`provider/`, port 4000). Pay page with
+  Succeed / Fail, at-least-once delivery with exponential backoff (stops on permanent 4xx),
+  return URL allowlist (no open redirect), escaped HTML and a strict CSP, an intent succeeds
+  at most once. State is in memory: it is a mock and the backend does not rely on it.
+- **2026-12-10. `ASSETS_BASE_URL`** (empty by default): images can move to S3/R2 behind a CDN
+  by changing one variable. No storage service added.
+- **2026-12-10. Reserve and checkout HTTP routes come with auth** (they need the logged-in
+  player). Until then the end-to-end path was smoke-tested in Docker with a reservation
+  and intent inserted directly in the database.
 
 ## Problems and solutions
 
@@ -118,6 +140,10 @@ in `DECISIONS.md`).
   reservations with a plain `UPDATE reservations ... WHERE offer_id = ...` from two
   transactions can lock several reservation rows in different orders and deadlock.
   Solved by always locking the offer row first, which gives every writer one lock order.
+- **2026-12-10. Fastify parses `text/plain` by default.** A non-JSON webhook body reached
+  validation and got a misleading `400 INVALID_WEBHOOK`. Found by the "not JSON at all" test.
+  The API is JSON-only now: the text parser is removed and such requests get `415
+  MALFORMED_BODY`.
 
 ## AI mistakes caught
 
@@ -145,3 +171,10 @@ in `DECISIONS.md`).
   Fixed: the required expiry test truncates offers and reservations before each test; the
   rule test checks per-offer counters. A mutation re-run now fails exactly the tests of the
   broken path.
+- **2026-12-10. Wasteful idempotent insert in checkout.** Claude first wrote
+  `ON CONFLICT (reservation_id) DO UPDATE SET id = payments.id` to get the existing row back.
+  Caught in self-review against the quality rule: it writes a new row version and locks the
+  payment on every retry for nothing. Replaced with `DO NOTHING` plus a read only on conflict.
+- **2026-12-10. Missing edge case: event id reused for a different payment.** The first
+  webhook version would have treated it as a harmless duplicate and hidden a provider bug.
+  Caught in self-review; now it is a `409 EVENT_ID_CONFLICT`, logged, nothing written.

@@ -41,3 +41,15 @@ export async function offerCounters(db: Db, offerId: string): Promise<{ stock: n
   );
   return rows[0]!;
 }
+
+/** Row counts and statuses that a rejected webhook must leave untouched. */
+export async function paymentSnapshot(db: Db): Promise<unknown> {
+  const { rows } = await db.query(
+    `SELECT (SELECT count(*)::int FROM webhook_events) AS events,
+            (SELECT count(*)::int FROM orders) AS orders,
+            (SELECT coalesce(json_agg(json_build_object('id', id, 'status', status) ORDER BY id), '[]') FROM payments) AS payments,
+            (SELECT coalesce(json_agg(json_build_object('id', id, 'status', status) ORDER BY id), '[]') FROM reservations) AS reservations,
+            (SELECT coalesce(json_agg(json_build_object('id', id, 'reserved', reserved, 'sold', sold) ORDER BY id), '[]') FROM offers) AS offers`,
+  );
+  return rows[0];
+}
