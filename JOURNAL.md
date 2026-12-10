@@ -72,4 +72,14 @@ in `DECISIONS.md`).
 
 ## AI mistakes caught
 
-_None yet._
+- **2026-12-10. Gaps found when re-checking `feat/db-schema` against the new
+  production-quality rule** (not fixed yet, waiting for approval):
+  1. Backend image runs as `root` and ships dev dependencies and sources into the runtime
+     image (done to reuse the image for tests). Should be multi-stage: a non-root runtime
+     stage with production deps only, and a separate test stage.
+  2. `seedIfEmpty` hashes both seed passwords (scrypt, CPU-heavy by design) on every
+     startup, even when the DB is already seeded and the result is thrown away.
+  3. The `pg` pool uses library defaults: no `connectionTimeoutMillis`, so under pool
+     exhaustion a request waits forever instead of failing fast; size not configured.
+  How caught: the user added the "production quality" rule and asked to re-check
+  decisions; Claude re-read its own setup and schema code.
