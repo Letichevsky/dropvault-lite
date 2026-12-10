@@ -1,4 +1,5 @@
 import type { Db } from '../db/pool.js';
+import { withTransaction } from '../db/tx.js';
 
 /*
  * Offer list (read side).
@@ -73,23 +74,104 @@ const AVAILABLE = `(o.stock - o.sold - o.reserved + coalesce(x.units, 0))`;
 
 type Segment = 0 | 1;
 
+/**
+ * Typo tolerance: word similarity (pg_trgm) at or above this counts as "did you mean".
+ * Measured on the catalogue: real typos score 0.57-0.91 ("porshe", "skylin", "mercedez",
+ * "volksvagen"), unrelated words about 0.17. Limitation: a transposition inside a very short
+ * word ("bwm" for "BMW", 0.25) is not caught; trigrams carry little signal in three letters.
+ */
+export const SIMILARITY_THRESHOLD = 0.4;
+
+/** Conditions shared by both search modes (everything except the name match). */
+function filterConditions(filters: OfferFilters, bind: (v: unknown) => string): string[] {
+  const where: string[] = [];
+  if (filters.gameId) where.push(`o.game_id = ${bind(filters.gameId)}`);
+  if (filters.category) where.push(`o.category = ${bind(filters.category)}`);
+  if (filters.opensFrom) where.push(`o.opens_at >= ${bind(filters.opensFrom)}`);
+  if (filters.opensTo) where.push(`o.opens_at <= ${bind(filters.opensTo)}`);
+  return where;
+}
+
+type OfferDbRow = {
+  id: string;
+  game_id: string;
+  game_name: string;
+  name: string;
+  category: Category;
+  price_cents: number;
+  image_url: string | null;
+  opens_at: Date;
+  stock: number;
+  available: number;
+  coins: number | null;
+};
+
+const OFFER_COLUMNS = `o.id, o.game_id, g.name AS game_name, o.name, o.category, o.price_cents, o.image_url,
+              o.opens_at, o.stock, ${AVAILABLE} AS available, o.coins`;
+
+function toOfferRow(r: OfferDbRow): OfferRow {
+  return {
+    id: r.id,
+    gameId: r.game_id,
+    gameName: r.game_name,
+    name: r.name,
+    category: r.category,
+    priceCents: r.price_cents,
+    imagePath: r.image_url,
+    opensAt: r.opens_at,
+    stock: r.stock,
+    available: r.available,
+    coins: r.coins,
+  };
+}
+
+/**
+ * "Did you mean": the closest names by trigram word similarity, with every other filter
+ * applied. One page, best match first. The <% operator is served by the trigram GIN index;
+ * its threshold is a setting, so it is set for this transaction only (SET LOCAL).
+ */
+async function similarOffers(
+  db: Db,
+  input: { filters: OfferFilters; search: string; now: Date; limit: number },
+): Promise<OfferRow[]> {
+  // $1 = now: free stock and, here, also the live boundary (suggestions are always a first
+  // page, so there is no frozen asOf). Every parameter must be used, or Postgres cannot type it.
+  const params: unknown[] = [input.now];
+  const bind = (value: unknown) => `$${params.push(value)}`;
+  const where = filterConditions(input.filters, bind);
+  if (input.filters.liveOnly) where.push('o.opens_at <= $1');
+  const q = `${bind(input.search)}::text`;
+  where.push(`${q} <% o.name`);
+  return withTransaction(db, async (tx) => {
+    await tx.query(`SET LOCAL pg_trgm.word_similarity_threshold = ${SIMILARITY_THRESHOLD}`);
+    const { rows } = await tx.query<OfferDbRow>(
+      `SELECT ${OFFER_COLUMNS}
+         FROM offers o
+         JOIN games g ON g.id = o.game_id
+         ${EXPIRED_UNRELEASED}
+        WHERE ${where.join(' AND ')}
+        ORDER BY word_similarity(${q}, o.name) DESC, o.opens_at DESC, o.id
+        LIMIT ${bind(input.limit)}`,
+      params,
+    );
+    return rows.map(toOfferRow);
+  });
+}
+
 export async function listOffers(
   db: Db,
   input: { filters: OfferFilters; now: Date; limit: number; cursor: OfferCursor | null },
-): Promise<{ offers: OfferRow[]; nextCursor: OfferCursor | null }> {
+): Promise<{ offers: OfferRow[]; nextCursor: OfferCursor | null; match: 'exact' | 'similar' }> {
   const { filters, now, limit, cursor } = input;
   const asOf = cursor?.asOf ?? now;
 
   // $1 = now (free stock), $2 = asOf (segments). Filters append their own parameters;
   // values are always bound parameters, never concatenated into the SQL.
   const baseParams: unknown[] = [now, asOf];
-  const where: string[] = [];
   const bind = (value: unknown) => `$${baseParams.push(value)}`;
+  const where: string[] = [];
   if (filters.search) where.push(`o.name ILIKE ${bind(`%${escapeLike(filters.search)}%`)} ESCAPE '\\'`);
-  if (filters.gameId) where.push(`o.game_id = ${bind(filters.gameId)}`);
-  if (filters.category) where.push(`o.category = ${bind(filters.category)}`);
-  if (filters.opensFrom) where.push(`o.opens_at >= ${bind(filters.opensFrom)}`);
-  if (filters.opensTo) where.push(`o.opens_at <= ${bind(filters.opensTo)}`);
+  where.push(...filterConditions(filters, bind));
 
   async function segment(seg: Segment, take: number): Promise<Array<OfferRow & { segment: Segment }>> {
     const params = [...baseParams];
@@ -100,21 +182,8 @@ export async function listOffers(
       conditions.push(`(o.opens_at, o.id) ${cmp} (${local(cursor.opensAt)}, ${local(cursor.id)}::uuid)`);
     }
     const dir = seg === 0 ? 'DESC' : 'ASC';
-    const { rows } = await db.query<{
-      id: string;
-      game_id: string;
-      game_name: string;
-      name: string;
-      category: Category;
-      price_cents: number;
-      image_url: string | null;
-      opens_at: Date;
-      stock: number;
-      available: number;
-      coins: number | null;
-    }>(
-      `SELECT o.id, o.game_id, g.name AS game_name, o.name, o.category, o.price_cents, o.image_url,
-              o.opens_at, o.stock, ${AVAILABLE} AS available, o.coins
+    const { rows } = await db.query<OfferDbRow>(
+      `SELECT ${OFFER_COLUMNS}
          FROM offers o
          JOIN games g ON g.id = o.game_id
          ${EXPIRED_UNRELEASED}
@@ -123,20 +192,7 @@ export async function listOffers(
         LIMIT ${local(take)}`,
       params,
     );
-    return rows.map((r) => ({
-      id: r.id,
-      gameId: r.game_id,
-      gameName: r.game_name,
-      name: r.name,
-      category: r.category,
-      priceCents: r.price_cents,
-      imagePath: r.image_url,
-      opensAt: r.opens_at,
-      stock: r.stock,
-      available: r.available,
-      coins: r.coins,
-      segment: seg,
-    }));
+    return rows.map((r) => ({ ...toOfferRow(r), segment: seg }));
   }
 
   // Fetch one extra row to know whether there is a next page, without a COUNT(*).
@@ -146,24 +202,18 @@ export async function listOffers(
     rows = rows.concat(await segment(1, limit + 1 - rows.length));
   }
 
+  // No exact match on a fresh search: offer the closest names instead ("did you mean").
+  if (rows.length === 0 && filters.search && !cursor) {
+    const similar = await similarOffers(db, { filters, search: filters.search, now, limit });
+    return { offers: similar, nextCursor: null, match: 'similar' };
+  }
+
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
   const nextCursor =
     rows.length > limit && last ? { asOf, segment: last.segment, opensAt: last.opensAt, id: last.id } : null;
-  const offers: OfferRow[] = page.map((r) => ({
-    id: r.id,
-    gameId: r.gameId,
-    gameName: r.gameName,
-    name: r.name,
-    category: r.category,
-    priceCents: r.priceCents,
-    imagePath: r.imagePath,
-    opensAt: r.opensAt,
-    stock: r.stock,
-    available: r.available,
-    coins: r.coins,
-  }));
-  return { offers, nextCursor };
+  const offers: OfferRow[] = page.map(({ segment: _segment, ...offer }) => offer);
+  return { offers, nextCursor, match: 'exact' };
 }
 
 /** Free stock for a set of offers, same formula as the list. Used by live updates. */

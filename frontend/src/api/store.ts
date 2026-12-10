@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { apiRequest } from './client';
 import { queryKeys } from './queries';
@@ -13,10 +13,17 @@ import {
 
 export const OFFERS_PAGE_SIZE = 12;
 
-/** Offer list pages for one filter combination (the API query string is part of the key). */
+/**
+ * Offer list pages for one filter combination (the API query string is part of the key).
+ *
+ * keepPreviousData: when the filters change, the previous results stay on screen until the
+ * new ones arrive (isPlaceholderData), instead of the list switching to "no data". Without
+ * it every card unmounts into skeletons and mounts again, which is what made the page flash.
+ */
 export function useOffers(apiQuery: string) {
   return useInfiniteQuery({
     queryKey: [...queryKeys.offers, apiQuery],
+    placeholderData: keepPreviousData,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const p = new URLSearchParams(apiQuery);

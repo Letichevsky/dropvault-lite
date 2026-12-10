@@ -9,6 +9,7 @@ import { useLiveStock } from '../live/stockStore';
 import { Countdown } from '../ui/Countdown';
 import { errorMessage, formatPrice } from '../ui/errors';
 import { BonusBadge, CoinFan } from './CoinFan';
+import { HighlightedName } from './HighlightedName';
 
 const CATEGORY_LABEL: Record<Category, string> = {
   currency_pack: 'Coin pack',
@@ -65,9 +66,25 @@ function StockMeter({ offer, listAt }: { offer: Offer; listAt: number }) {
   );
 }
 
+/**
+ * The login link with a way back to this exact list. It is the only part of a card that
+ * depends on the URL, so it alone subscribes to the location: a filter change re-renders this
+ * small link, not the card or its live parts.
+ */
+function LoginToReserve() {
+  const location = useLocation();
+  return (
+    <Link
+      to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+      className="rounded-lg border border-accent-500 px-3 py-2 text-sm font-semibold text-accent-400 hover:bg-accent-500/10"
+    >
+      Log in to reserve
+    </Link>
+  );
+}
+
 function ReserveControl({ offer, listAt }: { offer: Offer; listAt: number }) {
   const me = useMe();
-  const location = useLocation();
   const navigate = useNavigate();
   const reserve = useReserve();
   const available = useLiveStock(offer.id, { available: offer.available, at: listAt });
@@ -79,17 +96,7 @@ function ReserveControl({ offer, listAt }: { offer: Offer; listAt: number }) {
   if (available <= 0) {
     return <span className="text-sm font-semibold text-danger-400">Sold out</span>;
   }
-  if (!me.data) {
-    const next = encodeURIComponent(location.pathname + location.search);
-    return (
-      <Link
-        to={`/login?next=${next}`}
-        className="rounded-lg border border-accent-500 px-3 py-2 text-sm font-semibold text-accent-400 hover:bg-accent-500/10"
-      >
-        Log in to reserve
-      </Link>
-    );
-  }
+  if (!me.data) return <LoginToReserve />;
 
   async function onReserve() {
     setError(null);
@@ -114,7 +121,7 @@ function ReserveControl({ offer, listAt }: { offer: Offer; listAt: number }) {
           id={quantityId}
           value={Math.min(quantity, max)}
           onChange={(e) => setQuantity(Number(e.target.value))}
-          className="h-10 rounded-lg border border-ink-600 bg-ink-800 px-2 text-sm"
+          className="select-field h-10 rounded-lg border border-ink-600 bg-ink-800 pl-3 text-sm"
         >
           {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
             <option key={n} value={n}>
@@ -182,11 +189,14 @@ export const OfferCard = memo(function OfferCard({
   offer,
   game,
   listAt,
+  highlight = '',
 }: {
   offer: Offer;
   game: Game | undefined;
   /** Server time of the list page this offer came from (for the freshest-reading rule). */
   listAt: number;
+  /** Search text to mark in the name (exact matches only). */
+  highlight?: string;
 }) {
   const titleId = useId();
   // Flips once, exactly when the drop opens (shared ticker, no per-card timer).
@@ -217,7 +227,7 @@ export const OfferCard = memo(function OfferCard({
       </div>
       <div className={BODY}>
         <h3 id={titleId} className="h-6 truncate font-semibold" title={offer.name}>
-          {offer.name}
+          <HighlightedName name={offer.name} query={highlight} />
         </h3>
         <p className="h-5 text-sm text-ink-400">
           {CATEGORY_LABEL[offer.category]} · <span className="text-ink-100">{formatPrice(offer.priceCents)}</span>
