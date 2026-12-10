@@ -113,11 +113,14 @@ export async function reserve(deps: ReservationDeps, input: ReserveInput): Promi
       return toReservation(inserted.rows[0]!);
     });
   } catch (err) {
-    // The partial unique index allows one active reservation per player per offer.
-    // The violation aborts the whole statement, including the counter update.
+    // The partial unique index allows one active reservation per player per offer; the
+    // violation aborts the transaction, including the counter update. Defense in depth:
+    // unreachable while lockOffer() uses FOR UPDATE, because any concurrent reservation
+    // insert holds FOR KEY SHARE on the offer through its foreign key and conflicts with it
+    // (verified; see the reservations test). It becomes reachable if the lock is ever relaxed
+    // to FOR NO KEY UPDATE, and then still answers correctly.
     if (isUniqueViolation(err, 'reservations_one_active_per_player')) {
-      // A parallel request won the race; the transaction above was rolled back. Look up the
-      // reservation that now exists so the client can link to it.
+      // Look up the reservation that won, so the client can link to it.
       const winner = await deps.db.query<{ id: string }>(
         `SELECT id FROM reservations WHERE offer_id = $1 AND player_id = $2 AND status = 'active'`,
         [offerId, playerId],

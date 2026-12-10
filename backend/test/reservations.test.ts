@@ -80,10 +80,12 @@ describe('reserve rules', () => {
     expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 2 });
   });
 
-  it('the unique index is the last line of defense, and still reports the reservation id', async () => {
-    // Another writer inserts an active reservation WITHOUT the offer lock and keeps it
-    // uncommitted. reserve() cannot see it in its own check (Q2b), takes the units, and then
-    // blocks on the unique index until that writer commits: the race path.
+  it('a writer that skips the lock protocol still cannot create a second active reservation', async () => {
+    // Another writer inserts an active reservation WITHOUT taking the offer lock and keeps it
+    // uncommitted. Its foreign key check holds FOR KEY SHARE on the offer row, which conflicts
+    // with reserve()'s FOR UPDATE: reserve() waits on the offer row, then sees the committed
+    // reservation and answers ALREADY_RESERVED with its id. (This is also why the
+    // unique-index catch in reserve() is unreachable while the lock is FOR UPDATE.)
     const offerId = await createOffer(db, { stock: 5, opensAt: T0, now: T0 });
     const other = await db.connect();
     try {
@@ -96,24 +98,21 @@ describe('reserve rules', () => {
       const attempt = reserve(deps(), { offerId, playerId: p(8), quantity: 1 });
       attempt.catch(() => undefined); // asserted below; avoid an unhandled rejection meanwhile
 
-      // Commit only once reserve() is really blocked on the unique index (not a fixed sleep:
-      // committing too early would let it see the row in its normal check instead).
-      const blockedOn = await (async () => {
-        for (let i = 0; i < 100; i++) {
-          const { rows: waiting } = await db.query<{ query: string }>(
-            `SELECT query FROM pg_stat_activity
-              WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO reservations%'`,
-          );
-          if (waiting[0]) return waiting[0].query;
-          await new Promise((r) => setTimeout(r, 20));
-        }
-        return null;
-      })();
-      expect(blockedOn).not.toBeNull();
+      // Commit only once reserve() is really waiting on the offer row lock (not a fixed sleep).
+      let waiting = false;
+      for (let i = 0; i < 100 && !waiting; i++) {
+        const { rows: w } = await db.query(
+          `SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+              AND query LIKE 'SELECT opens_at FROM offers WHERE id = $1 FOR UPDATE%'`,
+        );
+        waiting = w.length > 0;
+        if (!waiting) await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(waiting).toBe(true);
       await other.query('COMMIT');
 
       await expect(attempt).rejects.toMatchObject({ code: 'ALREADY_RESERVED', reservationId: rows[0]!.id });
-      // Its counter update was rolled back with it.
       expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 0 });
     } finally {
       other.release();
