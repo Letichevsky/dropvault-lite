@@ -1,6 +1,7 @@
 import type { Clock } from '../clock.js';
 import type { Db } from '../db/pool.js';
 import { CheckoutError } from './errors.js';
+import { isUuid } from '../validation.js';
 
 /*
  * Payment model: one payment intent per reservation (the Stripe PaymentIntent pattern).
@@ -25,8 +26,6 @@ export interface Checkout {
   quantity: number;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Returns the payment intent for the player's active reservation, creating it on first
  * call. Calling it again (retry after a failed attempt, double click, page reload)
@@ -37,7 +36,7 @@ export async function startCheckout(
   input: { reservationId: string; playerId: string },
 ): Promise<Checkout> {
   const { reservationId, playerId } = input;
-  if (!UUID_RE.test(reservationId)) throw new CheckoutError('RESERVATION_NOT_FOUND');
+  if (!isUuid(reservationId)) throw new CheckoutError('RESERVATION_NOT_FOUND');
   const now = deps.clock.now();
 
   // C1. Read the reservation, scoped to the player: another player's reservation is
