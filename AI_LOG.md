@@ -116,3 +116,9 @@ Add tests for all of it: a forged webhook with no signature or a wrong one, a ta
 
 As usual: commit as you go, push the branch and stop before merging.
 ```
+
+## Prompt 11
+
+```text
+Two more things from the same review, do them in this same branch as separate commits after the security fixes. In store-routes.ts the read queries are written right inside the routes, while writes live in services — move the reads into a small query module so the layers are consistent. And the UUID regex is duplicated in reservations/service.ts and payments/checkout.ts — move it to one shared place. No behavior changes, all tests must stay green. Mention in the commit messages that this comes from the review.
+```
