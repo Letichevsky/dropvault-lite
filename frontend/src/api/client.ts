@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { syncServerClock } from '../lib/serverClock';
+import { localNow, syncServerClock } from '../lib/serverClock';
 import { errorBodySchema } from './schemas';
 
 /**
@@ -34,7 +34,7 @@ export async function apiRequest<S extends z.ZodType>(
   schema: S,
   options: RequestOptions = {},
 ): Promise<z.infer<S>> {
-  const sentAt = Date.now();
+  const sentAt = localNow();
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -51,7 +51,7 @@ export async function apiRequest<S extends z.ZodType>(
     if ((err as Error).name === 'AbortError') throw err;
     throw new ApiError(0, 'NETWORK');
   }
-  const receivedAt = Date.now();
+  const receivedAt = localNow();
 
   const text = await res.text();
   let json: unknown = null;

@@ -15,7 +15,15 @@ let bestRttMs = Number.POSITIVE_INFINITY;
 let bestAt = 0;
 
 type LocalNow = () => number;
-let localNow: LocalNow = () => Date.now();
+let localClock: LocalNow = () => Date.now();
+
+/**
+ * The browser's own clock. Everything that measures around a request (sentAt, receivedAt)
+ * must use this, so the offset is computed from one clock source.
+ */
+export function localNow(): number {
+  return localClock();
+}
 
 /** Current time on the server's clock, in ms since the epoch. */
 export function serverNow(): number {
@@ -41,7 +49,7 @@ export function syncServerClock(serverTime: Date, sentAt?: number, receivedAt?: 
 
 /** For tests: replace the local clock and forget all samples. */
 export function resetServerClock(now: LocalNow = () => Date.now()): void {
-  localNow = now;
+  localClock = now;
   offsetMs = 0;
   bestRttMs = Number.POSITIVE_INFINITY;
   bestAt = 0;
