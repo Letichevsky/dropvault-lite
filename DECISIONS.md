@@ -183,8 +183,80 @@ a route opts in.
 
 ### How Claude was set up
 
-_TBD_
+The project was built with Claude Code in one long session. Vlad gave the instructions,
+reviewed every step and decided every merge; Claude Code wrote the code, tests and docs.
 
-### Example where Claude was wrong and how it was caught
+- **[CLAUDE.md](CLAUDE.md)** holds the working rules, read in every session: the core
+  invariants, the injected `Clock`, Docker-only, English, feature branches merged with
+  `--no-ff` and never squashed, and "ask instead of guessing, explain key decisions, admit
+  mistakes". A **production-quality rule** was added early (Prompt 5): every decision is
+  checked for speed, hardware load and security, with no workarounds, but within the brief's
+  scope ("production quality, not production scale"). Re-checking the first step against it
+  found three real problems in Claude's own code.
+- **[AI_LOG.md](AI_LOG.md)**: every prompt, word for word, written at the start of each turn.
+  At the end it was compared with the session transcript: 22 prompts, verbatim, in order.
+- **[JOURNAL.md](JOURNAL.md)**: decisions, problems and every caught mistake, written as they
+  happened, not reconstructed at the end.
+- **Mutation checks**: after the tests pass, the code is broken on purpose (one condition
+  removed, one lock dropped) to prove that a test fails. Commit first, then mutate, restore
+  with `git checkout`. A mutation that survives means a weak test (fixed) or an equivalent
+  change (explained). Every step from the core on ended with mutation checks.
+- **Stop before every merge**: each step ended on a pushed feature branch with a report;
+  merging into `main` happened only on Vlad's command.
 
-_TBD_
+How the work really ran: Vlad works in Russian. A **separate Claude session** turned his
+Russian instructions into the English prompts that Claude Code received; AI_LOG.md contains
+exactly those texts. The same session did an **independent, read-only code review** of each
+branch before it was merged, and Vlad sent its findings to Claude Code
+([REVIEW_LOG.md](REVIEW_LOG.md)). An excerpt of that session, with Vlad's messages in Russian,
+is in [AI_REVIEW_SESSION.md](AI_REVIEW_SESSION.md). Vlad also tested the store in the browser
+himself, and his questions started several audits.
+
+### Where Claude was wrong and how it was caught
+
+Briefly; full entries are in JOURNAL.md under "AI mistakes caught".
+
+**Found by the independent review**
+
+- **Unauthenticated webhook and tamperable amount.** Anyone could post `succeeded` for their
+  own payment, and the amount travelled through the browser unchecked: pay 1 cent, get the
+  order. Fixed with HMAC-signed webhooks, a signed pay link and the charged amount checked
+  against the stored one (`fix/payment-security`: `32914eb`, `2bc08d6`, `a780949`, `98a2d39`).
+- **The live stream outlived logout.** The SSE stream was bound to a player, not a session, so
+  after logout the next player in the same tab could receive the previous player's payment
+  events. Claude had listed this as an "accepted trade-off" instead of seeing a data leak.
+  Streams are now bound to the session (`b1d5b3d`).
+- **An older live value overriding a fresher list** of free stock (`34dc391`).
+
+**Found from Vlad's question "can the test command hang?"**
+
+- **`requestTimeout` silently did nothing** on Node 24: Fastify assigns its own value to the
+  server, so the limit has to be passed in two places. Found by experiment (`293cf75`).
+- **The rest of the hang audit**: no client-side query timeout, no idle-in-transaction limit,
+  no shutdown deadline, a second SIGTERM running shutdown twice, the provider dropping
+  webhooks on 401, no limit on the whole test run (`98ad0cf`, `7e0fa81`, `0e4df62`,
+  `8476f35`, `9cdbc63`).
+
+**Claude's own caught mistakes**
+
+- **`TRUST_PROXY=1`**: Claude assumed it meant "one proxy in front"; a test showed it returned
+  the proxy's own address, so all clients shared one login limit. Replaced by trusted ranges,
+  nginx overwriting the header and the backend not published (`982168d`, `52ca267`).
+- **A red test in a commit**: `git commit` chained with `&&` after a test run piped through
+  `grep`, whose exit code was not the tests'. A failing test was committed (`322bd77`) and
+  fixed in the next commit (`c3e387b`); since then commits are made only when the output says
+  all tests passed.
+- **A mutation run erased uncommitted work** (`pool.ts`): hence "commit, then mutate".
+- **A late payment could break the per-player limit** (reserve 3, let it expire, reserve 3
+  again, both payments succeed); found while building the limit and closed under the same
+  offer lock, with a parallel-webhook test (`b7901d9`, `2171f83`).
+- Smaller ones: a staged deletion in the wrong commit (redone before pushing), two clocks in
+  the browser, a millisecond boundary, weak tests found by mutation, header overflow on
+  375 px screens, `npx prettier` from outside the project, DECISIONS describing a statement
+  the code did not use.
+
+**Found by Vlad's own testing**
+
+- A coin used as a game icon (`f030d80`), the page flashing on the first filter change
+  (`31208de`), and reservations that could not be found after leaving their page
+  (`feat/store-home`).
