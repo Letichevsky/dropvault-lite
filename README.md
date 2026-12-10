@@ -26,7 +26,8 @@ docker compose down -v
 ### Demo tips
 
 - The home page is a storefront: the two games, "Live now" (the freshest open drops),
-  "Opening soon" (the nearest, with countdowns), then All drops.
+  "Opening soon" (the nearest, with countdowns), then All drops. "Live now" shows only
+  drops that can still be bought; the full list keeps sold-out ones.
 - A reservation shows up on its card ("Your reservation: N", time left, Pay now), at the top
   of My purchases, and as a counter in the header. Each player can own at most 3 units of
   one drop: after buying 2, the card offers only 1 more.
@@ -84,7 +85,7 @@ The admin account is created by the seed, so a database from before it existed n
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/offers` | Offer list: `q`, `game`, `category`, `opensFrom`, `opensTo`, `live` or `upcoming`, `limit`, `cursor` |
+| `GET /api/offers` | Offer list: `q`, `game`, `category`, `opensFrom`, `opensTo`, `live` or `upcoming`, `inStock`, `limit`, `cursor` |
 | `GET /api/games` | Games for the filter |
 | `GET /api/events` | Live updates (SSE): free stock for everyone, payment status for the logged-in player |
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Session |
