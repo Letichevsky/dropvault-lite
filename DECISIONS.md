@@ -183,8 +183,10 @@ a route opts in.
 
 ### How Claude was set up
 
-The project was built with Claude Code in one long session. Vlad gave the instructions,
-reviewed every step and decided every merge; Claude Code wrote the code, tests and docs.
+The project was built with Claude Code in one long session; Claude Code wrote the code, tests
+and docs. Vlad gave the instructions, read every step report, tested the store in the browser
+himself, asked questions and decided every merge. He did not review the code line by line:
+that was done by a separate Claude session (below).
 
 - **[CLAUDE.md](CLAUDE.md)** holds the working rules, read in every session: the core
   invariants, the injected `Clock`, Docker-only, English, feature branches merged with
@@ -206,11 +208,11 @@ reviewed every step and decided every merge; Claude Code wrote the code, tests a
 
 How the work really ran: Vlad works in Russian. A **separate Claude session** turned his
 Russian instructions into the English prompts that Claude Code received; AI_LOG.md contains
-exactly those texts. The same session did an **independent, read-only code review** of each
-branch before it was merged, and Vlad sent its findings to Claude Code
-([REVIEW_LOG.md](REVIEW_LOG.md)). An excerpt of that session, with Vlad's messages in Russian,
-is in [AI_REVIEW_SESSION.md](AI_REVIEW_SESSION.md). Vlad also tested the store in the browser
-himself, and his questions started several audits.
+exactly those texts. The same session did the **line-by-line code review**: read-only, of each
+branch before it was merged (from `feat/checkout-webhook` on), and Vlad sent its findings to
+Claude Code ([REVIEW_LOG.md](REVIEW_LOG.md)). An excerpt of that session, with Vlad's messages
+in Russian, is in [AI_REVIEW_SESSION.md](AI_REVIEW_SESSION.md). Vlad's own browser testing and
+questions started several fixes and one audit.
 
 ### Where Claude was wrong and how it was caught
 
@@ -228,10 +230,15 @@ Briefly; full entries are in JOURNAL.md under "AI mistakes caught".
   Streams are now bound to the session (`b1d5b3d`).
 - **An older live value overriding a fresher list** of free stock (`34dc391`).
 
-**Found from Vlad's question "can the test command hang?"**
+**The hang audit, started by Vlad's question "can the test command hang?"**
+
+The question was Vlad's (Prompt 12). Claude Code ran the audit, by experiment; the review
+session checked the audit against the code before the fixes were made, and then reviewed the
+fixes (`fix/timeouts`). What it found had been missed in Claude's own earlier work:
 
 - **`requestTimeout` silently did nothing** on Node 24: Fastify assigns its own value to the
-  server, so the limit has to be passed in two places. Found by experiment (`293cf75`).
+  server, so the limit has to be passed in two places. Found by experiment while fixing the
+  request timeout (`293cf75`).
 - **The rest of the hang audit**: no client-side query timeout, no idle-in-transaction limit,
   no shutdown deadline, a second SIGTERM running shutdown twice, the provider dropping
   webhooks on 401, no limit on the whole test run (`98ad0cf`, `7e0fa81`, `0e4df62`,
