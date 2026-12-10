@@ -70,3 +70,11 @@ Also add a line to the README that a fresh demo needs docker compose down -v.
 Commit as you go, and when you're done, stop and show me what changed before merging.
 Also, from now on push main to GitHub after every merge, and push the feature branches too.
 ```
+
+## Prompt 7
+
+```text
+All good, I accept your decisions. Merge feat/db-schema into main and push.
+Next is feat/reservations, the core of the whole task, so maximum attention here. Reservation, expiry and both required tests from the brief: 200 parallel reserves on an offer with 20 units give exactly 20 successes, and with a controlled clock an unpaid reservation expires and its units come back. If the duplicate webhook test depends on checkout, it can go in the next step, but tell me that explicitly.
+For every key query, briefly explain what it does and why it's safe under parallel requests, I'll have to defend that live. Commit as you go, push the branch and stop before merging.
+```
