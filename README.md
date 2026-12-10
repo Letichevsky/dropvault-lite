@@ -23,6 +23,14 @@ the moment of seeding, so a fresh demo needs a fresh database:
 docker compose down -v
 ```
 
+### Demo tips
+
+- Some drops open 2-15 minutes after the first start, so one opens during a demo.
+- For a demo of an expiring reservation, shorten the window (default 5 minutes):
+  `RESERVATION_TTL_MINUTES=1 docker compose up --build`
+- The pay page has a third button, "Pay (deliver webhook twice, demo)", which sends the same
+  webhook twice: the store still creates one order.
+
 ## Test logins
 
 | Username | Password |

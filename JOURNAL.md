@@ -241,6 +241,26 @@ in `DECISIONS.md`).
   always the live one. Each reading keeps its `serverTime`; late, older events are ignored.
 - **2026-12-10. Coins are currency, not a game mark.** Coins appear only on coin packs and on the
   bundles' bonus badge; a game is marked by its logo or its name.
+- **2026-12-10. Store screens (`feat/frontend-store`).** Game picker (tiles link to
+  `/offers?game=`), offer list with every filter in the URL (invalid values fall back to no
+  filter; calendar days sent as the player's own day boundaries; an inverted range is not
+  sent), 12 per page with an IntersectionObserver 600 px ahead, skeletons built from the same
+  layout as the cards (fixed 16:10 media, fixed row heights). Cards: game logo badge, coin fan
+  (1/2/3/5/7 coins by the pack's `coins`, all one image URL) with the amount, bonus badge on
+  bundles, live stock meter, countdown that flips the card to "Reserve" by itself, quantity
+  capped by what is left. Reservation page with a large countdown and expiry by time; Pay
+  sends the browser to the signed pay link; the return page ignores the redirect and waits for
+  the webhook's status (live event, polling for 2 minutes as fallback). My purchases with
+  infinite scroll. Every API error code has a player-facing message.
+- **2026-12-10. Demo setting:** `RESERVATION_TTL_MINUTES` can be overridden when starting Compose
+  (default 5) to show an expiring reservation without waiting five minutes.
+- **2026-12-10. Manual walkthrough (fresh stack, 1-minute window), all passed:** a drop opened
+  while watched (the card switched to Reserve without a reload); a purchase confirmed by the
+  webhook; the demo double-delivery gave `order_confirmed` + `duplicate_event` and one order;
+  an unpaid reservation expired on screen and its unit came back (12 of 12); a payment sent
+  after expiry, when another player had taken the last unit, became `refund_required` with
+  the other player's hold intact. For that last one the offer's stock was lowered to 1 in the
+  database first (two players can hold at most 6 units).
 
 ## Problems and solutions
 
