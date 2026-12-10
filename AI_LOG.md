@@ -177,3 +177,15 @@ And two questions where I want your options in the plan. First: how to show the 
 Don't touch the admin page yet, it'll be a separate step after the frontend.
 Propose the screens and components, how state, SSE and infinite scroll work, which libraries you'd use and why, and split the work into 2–3 branches. Wait for my approval.
 ```
+
+## Prompt 16
+
+```text
+Great work, and thanks for admitting plainly that the "accepted trade-off" was actually a leak. I approve the plan. On the four decisions: first, yes, option B, a fan of up to 7 coins plus the amount label. Second, yes, option B, bonus coins in 2–3 bundles per game with a badge. Third, yes, fix the bottom text on the coins in our copy so it reads upright. Fourth, Playwright yes, but at the very end, in a separate profile and only if there's time left; the main test command doesn't depend on it.
+
+Two additions. First: after each frontend branch, stop so I can open the store in the browser and look at it before you move on. Second: basic accessibility — keyboard navigation, a visible focus, clear button labels, and the countdowns must not be read out by a screen reader every second.
+
+And about the stack. Use Tailwind CSS for styling instead of CSS Modules. Use zod on the frontend too: for login form validation and for checking API responses and SSE events when they arrive; consider whether to move the schemas into a shared package for the backend and the frontend. For live stock, compare your own useSyncExternalStore store with Zustand and pick one with a justification.
+
+Start feat/frontend-foundation. As usual: commit as you go, tests and mutation checks, push the branch and stop before merging.
+```
