@@ -50,6 +50,8 @@ export interface OfferRow {
   opensAt: Date;
   stock: number;
   available: number;
+  /** Currency pack: coins in the pack. Bundle: bonus coins or null. Skin: null. */
+  coins: number | null;
 }
 
 /** Escapes LIKE wildcards so user input is matched literally (used with ESCAPE '\'). */
@@ -109,9 +111,10 @@ export async function listOffers(
       opens_at: Date;
       stock: number;
       available: number;
+      coins: number | null;
     }>(
       `SELECT o.id, o.game_id, g.name AS game_name, o.name, o.category, o.price_cents, o.image_url,
-              o.opens_at, o.stock, ${AVAILABLE} AS available
+              o.opens_at, o.stock, ${AVAILABLE} AS available, o.coins
          FROM offers o
          JOIN games g ON g.id = o.game_id
          ${EXPIRED_UNRELEASED}
@@ -131,6 +134,7 @@ export async function listOffers(
       opensAt: r.opens_at,
       stock: r.stock,
       available: r.available,
+      coins: r.coins,
       segment: seg,
     }));
   }
@@ -157,6 +161,7 @@ export async function listOffers(
     opensAt: r.opensAt,
     stock: r.stock,
     available: r.available,
+    coins: r.coins,
   }));
   return { offers, nextCursor };
 }
@@ -173,9 +178,30 @@ export async function availabilityOf(db: Db, offerIds: string[], now: Date): Pro
   return new Map(rows.map((r) => [r.id, r.available]));
 }
 
-export async function listGames(db: Db): Promise<Array<{ id: string; name: string; coverPath: string }>> {
-  const { rows } = await db.query<{ id: string; name: string; cover_url: string }>(
-    'SELECT id, name, cover_url FROM games ORDER BY name',
-  );
-  return rows.map((r) => ({ id: r.id, name: r.name, coverPath: r.cover_url }));
+export interface GameRow {
+  id: string;
+  name: string;
+  coverPath: string;
+  logoPath: string;
+  backdropPath: string;
+  coinPath: string;
+}
+
+export async function listGames(db: Db): Promise<GameRow[]> {
+  const { rows } = await db.query<{
+    id: string;
+    name: string;
+    cover_url: string;
+    logo_url: string;
+    backdrop_url: string;
+    coin_url: string;
+  }>('SELECT id, name, cover_url, logo_url, backdrop_url, coin_url FROM games ORDER BY name');
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    coverPath: r.cover_url,
+    logoPath: r.logo_url,
+    backdropPath: r.backdrop_url,
+    coinPath: r.coin_url,
+  }));
 }

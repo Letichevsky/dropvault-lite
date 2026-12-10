@@ -93,11 +93,11 @@ export async function reserve(deps: ReservationDeps, input: ReserveInput): Promi
       // Q2b. One active reservation per player per offer: answer ALREADY_RESERVED whatever
       // the stock level. Race-free because every reserve on this offer holds the offer lock;
       // the partial unique index (Q4) stays as the last line of defense. Uses that index.
-      const existing = await tx.query(
-        `SELECT 1 FROM reservations WHERE offer_id = $1 AND player_id = $2 AND status = 'active'`,
+      const existing = await tx.query<{ id: string }>(
+        `SELECT id FROM reservations WHERE offer_id = $1 AND player_id = $2 AND status = 'active'`,
         [offerId, playerId],
       );
-      if (existing.rowCount) throw new ReservationError('ALREADY_RESERVED');
+      if (existing.rows[0]) throw new ReservationError('ALREADY_RESERVED', existing.rows[0].id);
 
       // Q3. The conditional UPDATE: take all `quantity` units or none.
       if (!(await takeUnits(tx, offerId, quantity, now))) throw new ReservationError('SOLD_OUT');
@@ -116,7 +116,13 @@ export async function reserve(deps: ReservationDeps, input: ReserveInput): Promi
     // The partial unique index allows one active reservation per player per offer.
     // The violation aborts the whole statement, including the counter update.
     if (isUniqueViolation(err, 'reservations_one_active_per_player')) {
-      throw new ReservationError('ALREADY_RESERVED');
+      // A parallel request won the race; the transaction above was rolled back. Look up the
+      // reservation that now exists so the client can link to it.
+      const winner = await deps.db.query<{ id: string }>(
+        `SELECT id FROM reservations WHERE offer_id = $1 AND player_id = $2 AND status = 'active'`,
+        [offerId, playerId],
+      );
+      throw new ReservationError('ALREADY_RESERVED', winner.rows[0]?.id);
     }
     throw err;
   }
