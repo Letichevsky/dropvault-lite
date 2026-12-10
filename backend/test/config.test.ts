@@ -26,6 +26,22 @@ describe('loadConfig', () => {
     expect(loadConfig(base).sweeperIntervalMs).toBe(5_000);
   });
 
+  it('keeps asset URLs relative by default and accepts a CDN origin', () => {
+    expect(loadConfig(base).assetsBaseUrl).toBe('');
+    expect(loadConfig({ ...base, ASSETS_BASE_URL: 'https://cdn.example.com' }).assetsBaseUrl).toBe(
+      'https://cdn.example.com',
+    );
+    expect(loadConfig({ ...base, ASSETS_BASE_URL: 'https://cdn.example.com/drops' }).assetsBaseUrl).toBe(
+      'https://cdn.example.com/drops',
+    );
+  });
+
+  it('rejects an asset base URL that is not a clean http(s) origin', () => {
+    for (const bad of ['cdn.example.com', 'https://cdn.example.com/', 'javascript:alert(1)', 'ftp://x.com']) {
+      expect(() => loadConfig({ ...base, ASSETS_BASE_URL: bad })).toThrow(/ASSETS_BASE_URL/);
+    }
+  });
+
   it('requires DATABASE_URL', () => {
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
   });

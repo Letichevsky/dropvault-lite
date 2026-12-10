@@ -24,6 +24,8 @@ services:
       PORT: "3000"
       DATABASE_URL: postgres://dropvault:dropvault@db:5432/dropvault
       RESERVATION_TTL_MINUTES: "5"
+      # Empty: images are served by the frontend. Set to a CDN origin to serve them from there.
+      ASSETS_BASE_URL: ""
     ports:
       - "3000:3000"
     depends_on:

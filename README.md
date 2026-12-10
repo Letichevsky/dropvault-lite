@@ -19,6 +19,12 @@ the moment of seeding, so a fresh demo needs a fresh database:
 docker compose down -v
 ```
 
+## Images
+
+Offer images and game covers are static files in `frontend/public/images`. In production
+they would live in object storage (S3, R2) behind a CDN; switching is only a matter of
+setting `ASSETS_BASE_URL` to the CDN origin.
+
 ## Tests
 
 ```bash
