@@ -26,6 +26,19 @@ Stack (fixed, do not change without approval):
 Any change touching inventory, reservations, expiry or webhooks must keep these
 invariants and must be covered by tests.
 
+## Engineering quality bar
+
+- Build everything the way a large production project would: optimized for speed,
+  hardware load (CPU, memory, DB connections, queries, round trips) and security.
+- Check every decision for potential problems and threats as it is made — concurrency,
+  failure and retry paths, abuse, data leaks — not after the fact.
+- Use hardware resources efficiently: no wasted work, no unbounded queries, no N+1,
+  no needless round trips or locks held longer than necessary.
+- No hacks and no questionable temporary solutions. Only architecturally correct, robust
+  solutions from the start; prefer established patterns over invented ones, and say which
+  pattern is being used.
+- Stay within the brief's scope: production quality, not production scale. No overengineering.
+
 ## Time
 
 - All backend time comes from an injected `Clock`. Never call `Date.now()` / `new Date()`
@@ -47,8 +60,10 @@ invariants and must be covered by tests.
 ## Git
 
 - On a feature branch, commit as you go: small commits while the step is in progress.
-- Never merge into `main` and never `git push` without an explicit instruction from the
-  user. At the end of each step, stop and show the result before merging.
+- Never merge into `main` without an explicit instruction from the user. At the end of
+  each step, stop and show the result before merging.
+- Push feature branches to GitHub (`origin`) as work progresses, and push `main` right
+  after every approved merge. Never force-push.
 - Never commit directly to `main` (the initial docs commit was the only exception).
 - Work on feature branches (`feat/...`, `fix/...`, `chore/...`, `docs/...`, `test/...`).
 - Small, clear commits with conventional-style messages (`feat: ...`, `fix: ...`).
@@ -80,6 +95,8 @@ invariants and must be covered by tests.
 ## Commands
 
 - Start everything: `docker compose up --build`
-- Backend tests in Docker: `docker compose run --rm -e NODE_ENV=test backend npm test`
+- Backend tests in Docker (uses the separate `dropvault_test` DB):
+  `docker compose run --rm --build backend-test`
+- Reset all data (re-seed, re-create test DB): `docker compose down -v`
 - Backend locally (from `backend/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`
 - Health check: `curl localhost:3000/api/health`

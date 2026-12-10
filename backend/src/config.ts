@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PoolOptions } from './db/pool.js';
 
 const envSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
@@ -6,6 +7,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   // Reservation window from the brief: configurable, default 5 minutes.
   RESERVATION_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
 });
 
 export interface Config {
@@ -13,6 +17,7 @@ export interface Config {
   port: number;
   databaseUrl: string;
   reservationTtlMinutes: number;
+  dbPool: PoolOptions;
 }
 
 /** Parses and validates configuration. Fails fast with a readable error. */
@@ -30,5 +35,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
     reservationTtlMinutes: e.RESERVATION_TTL_MINUTES,
+    dbPool: {
+      max: e.DB_POOL_MAX,
+      connectionTimeoutMs: e.DB_CONNECTION_TIMEOUT_MS,
+      statementTimeoutMs: e.DB_STATEMENT_TIMEOUT_MS,
+    },
   };
 }

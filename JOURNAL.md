@@ -37,19 +37,87 @@ in `DECISIONS.md`).
   flags `Date.now()` and `new Date()` (no arguments) everywhere in the backend except
   `src/clock.ts`. `new Date(value)` (parsing) stays allowed. `NOW()` in SQL is still a
   review-only rule.
-- **2026-12-10. One backend image for running and testing.** The image keeps dev
-  dependencies so `docker compose run --rm -e NODE_ENV=test backend npm test` works without
-  Node on the host.
+- **2026-12-10. One backend image for running and testing.** _Superseded below:_ the image
+  kept dev dependencies so tests could run in it.
+- **2026-12-10. Multi-stage backend image.** `runtime` stage: compiled JS + production deps
+  only, runs as the non-root `node` user (267 MB). `test` stage: sources + dev deps, used
+  only by the `backend-test` compose service (profile `test`), never shipped.
+  Tests: `docker compose run --rm --build backend-test`.
 - **2026-12-10. Commit cadence changed.** From `feat/db-schema` on, Claude commits on the
   feature branch as it goes; merging into `main` and pushing still need an explicit command.
   `CLAUDE.md` updated accordingly.
+- **2026-12-10. Schema: no timestamp defaults.** No column has `DEFAULT now()`; the app
+  writes every timestamp from the Clock. UUID defaults (`gen_random_uuid()`) are fine —
+  they do not depend on time.
+- **2026-12-10. Double-order protection at the schema level.** `orders.reservation_id` and
+  `orders.payment_id` are `UNIQUE`, `webhook_events.event_id` is the primary key.
+  `payments.reservation_id` is `UNIQUE` (one payment attempt per reservation) — to revisit
+  in the checkout step if retry after a failed payment is needed.
+- **2026-12-10. Passwords: Node's built-in scrypt** instead of bcrypt — no native module,
+  no extra dependency. Sessions table stores only a SHA-256 hash of the token.
+- **2026-12-10. Seed: deterministic, relative to startup time, only into an empty DB.**
+  20 drops already live, 9 open 2–15 min after startup (demo), the rest over the next days.
+  Restart keeps data; `docker compose down -v` resets it. Trade-off: on a long-running
+  volume the "opening soon" drops will eventually all be open — reset fixes it.
+- **2026-12-10. Tests use a separate `dropvault_test` database**, created by a Postgres init
+  script. Each DB test file drops and re-migrates the schema; test files run sequentially
+  (`fileParallelism: false`) because they share the database. Missing `TEST_DATABASE_URL`
+  fails loudly instead of skipping.
+- **2026-12-10. Payments: one payment intent per reservation, retries inside it (Option C).**
+  `UNIQUE(payments.reservation_id)` stays. `failed` is not terminal: it means "last attempt
+  failed, can be paid again" while the reservation window is open; `succeeded` is terminal
+  and a late `failed` after it is ignored. Pattern: Stripe PaymentIntent (one intent per
+  order, idempotency key, many attempts, succeeds at most once). Rejected: one terminal
+  attempt (player stuck, dead stock until expiry) and independent payments per
+  reservation (real double-charge risk, per-attempt state machine). Transitions are
+  implemented in the checkout step.
+- **2026-12-10. Pushing.** Feature branches are pushed as work progresses; `main` is pushed
+  after every approved merge.
+- **2026-12-10. Content: car-themed games from the user's `car-art` folder.** The brief stays
+  the source of truth: exactly three categories (single car = `skin`, lineup = `bundle`,
+  `currency_pack` without art for now). Make/model/generation go into the offer name
+  (search is by name), no separate fields. Offers get an image, games get a cover; only the
+  needed images are copied into the repo.
+- **2026-12-10. Images are static files served by the frontend, not by Node.** They live in
+  `frontend/public/images`; the DB stores root-relative URLs. A CHECK constraint allows only
+  `/images/...` paths with jpg/png/webp, so a stored value can never become a `javascript:`
+  or third-party URL (relevant once an admin page can create drops). Another CHECK requires
+  art for skins and bundles; currency packs have `NULL` and get a drawn coin icon later.
+- **2026-12-10. Seed content.** Street Kings (BMW) and Legends Garage (classic icons), each:
+  5 currency packs, 10 skins (single cars), 5 bundles (line-ups); same timing/price/stock
+  logic as before (20 live, 9 open in 2–15 min, rest over 5 days). Currency names
+  "Nitro Coins" and "Garage Credits" are invented for the packs; amounts are written without
+  thousands separators so search by "1200" works. Game cover = the manifest's portrait
+  `cover` image. Only the 32 images used are in the repo (4.1 MB).
+- **2026-12-10. Migration `001_init.sql` edited in place** for the image columns: it was never
+  merged or deployed, so a second migration would only add noise. From the first merge to
+  `main` on, migrations are append-only.
 
 ## Problems and solutions
 
 - **2026-12-10. TypeScript 7 vs typescript-eslint.** The latest TypeScript is 7.0.2, but
   `typescript-eslint` 8.75 supports `typescript >=4.8.4 <6.1.0`. Pinned `typescript@~6.0.3`
   so linting works. Checked via the peer dependency range before installing.
+- **2026-12-10. Postgres init scripts run only on a fresh volume.** The test DB init script
+  did not exist on the volume created during setup, so `docker compose down -v` was needed
+  once. Documented in the commands; a fresh clone is unaffected.
 
 ## AI mistakes caught
 
-_None yet._
+- **2026-12-10. Gaps found when re-checking `feat/db-schema` against the new
+  production-quality rule** (not fixed yet, waiting for approval):
+  1. Backend image runs as `root` and ships dev dependencies and sources into the runtime
+     image (done to reuse the image for tests). Should be multi-stage: a non-root runtime
+     stage with production deps only, and a separate test stage.
+  2. `seedIfEmpty` hashes both seed passwords (scrypt, CPU-heavy by design) on every
+     startup, even when the DB is already seeded and the result is thrown away.
+  3. The `pg` pool uses library defaults: no `connectionTimeoutMillis`, so under pool
+     exhaustion a request waits forever instead of failing fast; size not configured.
+  How caught: the user added the "production quality" rule and asked to re-check
+  decisions; Claude re-read its own setup and schema code.
+  Fixed in `feat/db-schema`, one commit each: multi-stage image with non-root runtime and a
+  `backend-test` service; seed does a cheap `EXISTS` check first and hashes only when it
+  seeds (and inserts rows in batches with `unnest`); pool has explicit size, connection
+  timeout and `statement_timeout`. While fixing the pool, one more gap surfaced: a
+  `pg.Pool` without an `'error'` listener crashes the process when an idle connection
+  drops. Added the listener in the same commit.
