@@ -119,7 +119,16 @@ authenticated and why the amount cannot be tampered with.
     the units are taken again with the same conditional `UPDATE` reservation uses
     (`takeUnits`). Free stock: the order is `confirmed`. Units resold: the order is
     `refund_required` (paid, no units, refund owed), stock is untouched and shown in
-    My purchases.
+    My purchases. The per-player limit applies the same way (DECISIONS 1).
+  - **The pay link outlives the reservation** (60 minutes against 5, configurable with
+    `PAY_LINK_TTL_MINUTES`). This is deliberate. The link's expiry only stops a stale page
+    from being used much later; it does not protect stock. With a real provider a payment can
+    complete after the window whatever the store does: the player is already on the
+    provider's page, card checks and 3-D Secure take time, and webhooks are retried for
+    hours. So a late webhook is unavoidable, and the store must handle it rather than try to
+    prevent it: take the units again if they are free (and within the limit), otherwise
+    `refund_required`. A link as short as the reservation would only cut off players in the
+    middle of paying, and would still not stop a late webhook.
   - **A pending payment never holds units.** Expiry does not look at payments; a webhook
     that never comes changes nothing.
   - **Strict input.** Only `succeeded` and `failed` are accepted. Invalid JSON or fields →

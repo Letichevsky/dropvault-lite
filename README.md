@@ -143,6 +143,9 @@ The two tests the brief requires are in `backend/test/required/`:
   reservation expires and its units come back; the same webhook delivered twice creates one
   order.
 
+A successful webhook that arrives after the reservation expired and the units were resold
+(`refund_required`, stock untouched) is tested in `backend/test/webhook.test.ts`.
+
 ## What was cut
 
 - **QR receipt** (optional in the brief): a library and a receipt page with little to test;
