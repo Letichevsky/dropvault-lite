@@ -294,6 +294,24 @@ in `DECISIONS.md`).
   public `offer` event with the id; clients invalidate their offer lists. No editing or
   deleting (not a back office).
 
+- **2026-12-10. Store home step (user's own testing).** One list of my active reservations
+  (`GET /api/me/reservations`, own only, ended-but-unswept ones left out) feeds the header
+  counter, the block on My purchases and every card. The same response carries the units I
+  own per drop, so the card can cap the quantity picker without a request per card; both
+  lists are bounded by the catalogue (one row per offer). Two queries one after the other on
+  one connection, not in parallel: this request comes with every logged-in page, and a second
+  pooled connection per request costs more than one extra local round trip.
+  Cards read only their own slice (`select`), so a re-fetch re-renders only the card whose
+  reservation changed (test with a Profiler). Expiry: the shared ticker drops a reservation
+  at its last second, then the list is re-read. Paid: the live payment event re-reads it.
+  One shared Pay button (reservation page, card, My purchases).
+  Per-player limit: counted under the offer lock (see DECISIONS 1); `refund_required` not
+  counted; a late payment over the limit becomes `refund_required` (my decision, flagged).
+  Home shelves: a new `upcoming=true` filter, the second segment of the existing sort on
+  its own (same index and cursor; exclusive with `live`). Shelves are small queries under
+  the `offers` key, so new-drop events and reconnects refresh them; when the nearest
+  upcoming drop opens, the shelves re-read and it moves to Live now.
+
 ## Problems and solutions
 
 - **2026-12-10. TypeScript 7 vs typescript-eslint.** The latest TypeScript is 7.0.2, but
@@ -350,6 +368,13 @@ in `DECISIONS.md`).
   database, so a volume from before this step has no admin. Not patched with a migration (it
   would need a password hash in SQL); a fresh start creates it, and the README says to run
   `docker compose down -v` once.
+
+- **2026-12-10. Tests vs TanStack Query's notify timer.** With global fake timers, query cache
+  updates never reached components (they are delivered on a zero-delay timer). Fake timers
+  are now used only in tests where time passes; others wait for the update with findBy.
+- **2026-12-10. A test's fake API sent the real current time** as `serverTime`; the client
+  synced its clock to it and an "upcoming" card looked already open. The fake API now stamps
+  the test's own time.
 
 ## AI mistakes caught
 
@@ -492,3 +517,18 @@ in `DECISIONS.md`).
   caption; the image is now decorative (`alt=""`). (2) A server error for a field the
   current category hides (an image on a coin pack) was silently dropped; such messages now
   show as a form-level alert. Both covered by tests and mutation checks.
+- **2026-12-10. DECISIONS described the reserve as one CTE statement.** The code has always
+  been two statements (`takeUnits`, then the insert) in one transaction. Same guarantee, but
+  the document did not match the code. Found while adding the per-player limit; corrected.
+- **2026-12-10. `npx prettier` on a project without Prettier.** It ran a copy from the npx cache
+  outside the repo, not a project dependency, and reformatted HomePage in a foreign style
+  (double quotes, 80 columns). Caught in the diff before committing; the file was rewritten
+  in the project style. Rule: use only the project's own tools.
+- **2026-12-10. A test file committed with a lint error** (unused import): Claude ran the tests
+  but not lint before that commit. Fixed in the next commit; lint now runs before every commit.
+- **2026-12-10. A card's pay error hidden from sighted players** (`sr-only` as a quick fit for the
+  fixed-height card). Caught before committing; the error now shows under the button.
+- **2026-12-10. Two narrow-layout issues, found in the browser check:** "Your reservation: 2"
+  wrapped on four narrow shelf columns (shelves are four-up only from `xl` now), and an admin
+  holding a reservation pushed Log out 14 px into the header padding at 375 px (below `sm`
+  the "Drops" link is left to the logo, which goes to the same page).
