@@ -140,3 +140,13 @@ Then the fix/timeouts branch, everything from your audit: query_timeout, keepAli
 Don't build a durable webhook delivery queue in the provider: it's a mock, so a shutdown deadline is enough, plus one line in the README that a real system would have a durable queue here.
 A test for each item where it can be checked, and mutation checks, as before. Log in the JOURNAL that this was found from my question about hanging. Push the branch and stop before merging.
 ```
+
+## Prompt 14
+
+```text
+Great work, especially catching the requestTimeout that silently did nothing. Merge fix/timeouts into main and push.
+Next is feat/offers-api, the last backend step before the frontend. The offer list from the brief: search by name, filters by game, category, opening date range and "live only". Escape % and _ properly in the search. Cursor pagination with small pages for infinite scroll. Pick the sort order yourself and justify it. Compute free stock on read without counting reservations that have already expired by time, as we agreed. Serve images through ASSETS_BASE_URL. The response needs serverTime for the countdowns.
+Plus a live updates stream over SSE: free stock changes per offer, and payment status changes for the logged-in player, only their own. Think about Postgres LISTEN/NOTIFY, so events go out only after commit and work across several backend instances. Include a heartbeat, cleanup when the client disconnects, and a connection limit. Streams must close in preClose on shutdown, like you suggested, and the test client must close the stream itself. If you think there's a better option, suggest it.
+And briefly write down what we cache during a live drop and what we never cache, it's an optional item in the brief.
+As usual: commit as you go, explain the key decisions, tests and mutation checks, push the branch and stop before merging.
+```
