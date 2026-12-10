@@ -44,7 +44,11 @@ export function OfferShelf({ title, apiQuery, empty }: { title: string; apiQuery
       ) : page && page.offers.length === 0 ? (
         <p className="rounded-xl border border-ink-700 p-6 text-center text-sm text-ink-300">{empty}</p>
       ) : (
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4" aria-busy={shelf.isPending}>
+        <ul
+          // Four in a row only where a card is as wide as on the list page (xl); two below.
+          className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4"
+          aria-busy={shelf.isPending}
+        >
           {page
             ? page.offers.map((offer) => (
                 <li key={offer.id}>

@@ -96,8 +96,8 @@ function HeldReservation({ held, offerName, children }: { held: ActiveReservatio
   return (
     <div className="flex w-full items-center gap-2">
       <div className="flex min-w-0 flex-1 flex-col text-xs leading-tight">
-        <span className="font-semibold text-accent-400">Your reservation: {held.quantity}</span>
-        <span className="text-ink-300">
+        <span className="truncate font-semibold whitespace-nowrap text-accent-400">Your reservation: {held.quantity}</span>
+        <span className="whitespace-nowrap text-ink-300">
           Ends in <Countdown target={held.expiresAt} label="Pay before" className="font-semibold text-ink-100" />
         </span>
       </div>

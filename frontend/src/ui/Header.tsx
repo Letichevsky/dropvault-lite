@@ -54,7 +54,9 @@ export function Header() {
           Drop<span className="text-accent-400">Vault</span>
         </Link>
         <nav aria-label="Main" className="flex items-center gap-0.5 sm:gap-1">
-          <NavLink to="/" end className={navClass}>
+          {/* Below sm the logo is the way home (same target), so the header fits at 375 px
+              with Purchases, its counter and Admin. */}
+          <NavLink to="/" end className={(state) => `hidden sm:inline-block ${navClass(state)}`}>
             Drops
           </NavLink>
           {me.data && (
