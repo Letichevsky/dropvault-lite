@@ -66,9 +66,25 @@ function StockMeter({ offer, listAt }: { offer: Offer; listAt: number }) {
   );
 }
 
+/**
+ * The login link with a way back to this exact list. It is the only part of a card that
+ * depends on the URL, so it alone subscribes to the location: a filter change re-renders this
+ * small link, not the card or its live parts.
+ */
+function LoginToReserve() {
+  const location = useLocation();
+  return (
+    <Link
+      to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+      className="rounded-lg border border-accent-500 px-3 py-2 text-sm font-semibold text-accent-400 hover:bg-accent-500/10"
+    >
+      Log in to reserve
+    </Link>
+  );
+}
+
 function ReserveControl({ offer, listAt }: { offer: Offer; listAt: number }) {
   const me = useMe();
-  const location = useLocation();
   const navigate = useNavigate();
   const reserve = useReserve();
   const available = useLiveStock(offer.id, { available: offer.available, at: listAt });
@@ -80,17 +96,7 @@ function ReserveControl({ offer, listAt }: { offer: Offer; listAt: number }) {
   if (available <= 0) {
     return <span className="text-sm font-semibold text-danger-400">Sold out</span>;
   }
-  if (!me.data) {
-    const next = encodeURIComponent(location.pathname + location.search);
-    return (
-      <Link
-        to={`/login?next=${next}`}
-        className="rounded-lg border border-accent-500 px-3 py-2 text-sm font-semibold text-accent-400 hover:bg-accent-500/10"
-      >
-        Log in to reserve
-      </Link>
-    );
-  }
+  if (!me.data) return <LoginToReserve />;
 
   async function onReserve() {
     setError(null);
