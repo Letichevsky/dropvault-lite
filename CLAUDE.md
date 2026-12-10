@@ -107,4 +107,6 @@ invariants and must be covered by tests.
 - Mock provider pay page: `http://localhost:4000/pay/<payment-id>?amount_cents=..&description=..&return_url=..`
 - Reset all data (re-seed, re-create test DB): `docker compose down -v`
 - Backend locally (from `backend/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`
-- Health check: `curl localhost:3000/api/health`
+- The store: http://localhost:8080 (nginx; `/api` is proxied, the backend port is not published)
+- Health check: `curl localhost:8080/api/health`
+- Frontend locally (from `frontend/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`

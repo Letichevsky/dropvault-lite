@@ -204,6 +204,39 @@ in `DECISIONS.md`).
 - **2026-12-10. No HTTP/2 locally.** Browsers use HTTP/2 only over HTTPS and the local setup is
   plain HTTP, so the ~6 connections per origin limit of HTTP/1.1 applies; documented in the
   README.
+- **2026-12-10. Frontend foundation (`feat/frontend-foundation`).** React 19 + Vite + TS,
+  Tailwind CSS (instead of CSS Modules, as requested), TanStack Query for server state,
+  react-router, zod for the login form and for every API response and SSE event. Built
+  frontend served by unprivileged nginx on :8080 (strict CSP, immutable hashed assets, SSE
+  without buffering, upstream re-resolved through Docker DNS). The backend is no longer
+  published on the host.
+- **2026-12-10. No shared schema package (for now).** The backend validates requests, the
+  frontend validates responses and events: the overlap is small. A shared package needs npm
+  workspaces, one root lockfile and root build contexts for three Dockerfiles; mid-project
+  that risks the "runs from a clean clone" check for little gain. Response shapes are pinned
+  on both sides by tests (backend route tests, frontend contract tests). If the contract
+  grows, the next step is a workspace package (or OpenAPI generation).
+- **2026-12-10. Live stock: own keyed store instead of Zustand.** Per-offer listener sets with
+  `useSyncExternalStore`: an SSE event notifies only that offer's subscribers (O(1)); with a
+  Zustand selector per card every update runs every card's selector (O(cards)) before React
+  skips unchanged ones. ~40 lines, none of Zustand's extras needed. Render isolation is tested.
+- **2026-12-10. Time in the browser.** Offset to server time from every `serverTime`, keeping the
+  sample with the smallest round trip; one shared 1 Hz ticker aligned to server seconds;
+  countdowns re-render each second, "has it opened" re-renders once. Countdowns are not read
+  out every second: digits `aria-hidden`, screen readers get a static absolute time.
+- **2026-12-10. SSE client.** One stream per tab, re-opened when the session changes; own backoff
+  with jitter when `EventSource` gives up (non-200); closed after 60 s in a hidden tab.
+  After `hello`/`resync` only data loaded before (or in the same millisecond as) the stream,
+  or still loading, is re-fetched.
+- **2026-12-10. Coins and game art from the API** (migration 006): `offers.coins` (pack amount,
+  bundle bonus, none for cars, enforced by CHECK), game cover/logo/backdrop/coin URLs (SVG
+  allowed only for logo and coin). Backfill for existing volumes. Bonus coins on 3 bundles
+  per game. `ALREADY_RESERVED` returns the existing reservation id.
+- **2026-12-10. Coin art fix in our copy:** the bottom rim text rendered upside down (its arc
+  ran right to left); the arc was reversed and its radius grown by the cap height.
+- **2026-12-10. Client IP behind nginx:** `TRUST_PROXY=uniquelocal`, safe only with nginx
+  overwriting `X-Forwarded-For` and the backend port unpublished. Verified end to end:
+  forged headers through nginx all count against the real client address.
 
 ## Problems and solutions
 
@@ -240,6 +273,12 @@ in `DECISIONS.md`).
 - **2026-12-10. The command-safety check refused a large heredoc** (it could not parse the
   embedded SQL/TypeScript with certainty). Nothing was deleted; the files were written with
   the editor tool instead.
+- **2026-12-10. Copied files kept mode 600** from the source folder; nginx (uid 101) could not
+  have read them. Noticed before the first container build; set to 644.
+- **2026-12-10. The race path in `reserve()` is unreachable**, verified in psql: an uncommitted
+  reservation insert holds `FOR KEY SHARE` on the offer through its foreign key, which
+  conflicts with `FOR UPDATE`. The unique-index catch stays as documented defense in depth
+  (it becomes reachable only if the lock were relaxed to `FOR NO KEY UPDATE`).
 
 ## AI mistakes caught
 
@@ -333,3 +372,24 @@ in `DECISIONS.md`).
   as a data leak between players on a shared device. Fixed: streams are bound to the session,
   closed on every instance when it ends, a login replaces the previous session, and a stream
   never outlives its session. Tests and four mutation checks.
+- **2026-12-10. Wrong assumption: `TRUST_PROXY=1` (a hop count).** Claude assumed Fastify's
+  numeric `trustProxy` meant "one proxy in front". A test showed the per-IP limit still lumped
+  different clients together; a probe showed `trustProxy: 1` yields the proxy's own address
+  (and `true` trusts a forged header). Replaced by trusted ranges plus nginx overwriting the
+  header and the backend port unpublished.
+- **2026-12-10. A test built on a wrong assumption, and a red commit.** Claude wrote a test for
+  the unique-index race path in `reserve()`; under mutation it still passed, which exposed
+  that the path was never reached. Claude also chained `git commit` after a test run with
+  `&&`, but the run was piped through `grep`, whose exit code is not the tests' — so a failing
+  test was committed. Fixed in the next commit (the test now checks the real behaviour and
+  waits on `pg_stat_activity` instead of a fixed sleep); commits are now made only when the
+  output says all tests passed.
+- **2026-12-10. Two clocks in the browser.** The API client measured round trips with
+  `Date.now()` while the server-clock module used its own replaceable clock, so the offset
+  could be computed from two sources. Found by a frontend test; one `localNow()` now.
+- **2026-12-10. Off-by-one at a millisecond boundary.** "Re-fetch what was loaded before the
+  stream connected" used `<`, so data loaded in the same millisecond as `hello` was not
+  re-fetched. Showed up only in Docker (faster); fixed with `<=`.
+- **2026-12-10. Test isolation, once more.** Frontend connection tests shared one visibility
+  listener set and did not stop their connections; a later test saw earlier connections
+  reopen. Every test now stops what it started.
