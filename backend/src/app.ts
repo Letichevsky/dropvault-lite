@@ -38,6 +38,7 @@ const RESERVATION_STATUS: Record<ReservationErrorCode, number> = {
   NOT_OPEN: 409,
   SOLD_OUT: 409,
   ALREADY_RESERVED: 409,
+  LIMIT_REACHED: 409,
 };
 const CHECKOUT_STATUS: Record<CheckoutErrorCode, number> = {
   RESERVATION_NOT_FOUND: 404,
@@ -85,7 +86,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     if (err instanceof ReservationError) {
       return reply
         .code(RESERVATION_STATUS[err.code])
-        .send(err.reservationId ? { error: err.code, reservationId: err.reservationId } : { error: err.code });
+        .send({
+          error: err.code,
+          ...(err.reservationId ? { reservationId: err.reservationId } : {}),
+          ...(err.remaining !== undefined ? { remaining: err.remaining } : {}),
+        });
     }
     if (err instanceof CheckoutError) return reply.code(CHECKOUT_STATUS[err.code]).send({ error: err.code });
     const e = err as { code?: string; statusCode?: number; message?: string };

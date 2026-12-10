@@ -1,6 +1,7 @@
 import type { Clock } from '../clock.js';
 import type { Db } from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
+import { MAX_UNITS_PER_PLAYER, unitsOfPlayer } from '../inventory/limits.js';
 import { convertReservedToSold, lockOffer, releaseExpired, takeUnits } from '../inventory/stock.js';
 
 /*
@@ -18,7 +19,9 @@ import { convertReservedToSold, lockOffer, releaseExpired, takeUnits } from '../
  * gone back to stock. The handler tries to take them again with the same conditional
  * UPDATE that reserve uses (takeUnits). Free stock -> order confirmed. Units resold ->
  * order refund_required: the player paid, gets no units, and is owed a refund. Stock is
- * never created out of thin air.
+ * never created out of thin air. The per-player limit applies the same way: if the player
+ * has meanwhile reserved or bought units of this offer again and these units would take
+ * them over the limit, the order is refund_required too.
  *
  * Lock order: event id (unique key) -> offer row -> payment and reservation rows. It is
  * compatible with reserve and the sweeper (offer -> reservations), so no deadlocks.
@@ -171,13 +174,19 @@ export async function handlePaymentWebhook(
       ]);
       await convertReservedToSold(tx, offerId, s.quantity);
       orderStatus = 'confirmed';
-    } else if (await takeUnits(tx, offerId, s.quantity, now)) {
-      // W6b. Paid late, units still free: taken with the same conditional UPDATE as a
-      // reservation, then moved to sold exactly like an on-time payment.
+    } else if (
+      // W6b. Paid late: the units are taken again only within the per-player limit (this
+      // reservation no longer counts, it was released above) and only if still free.
+      (await unitsOfPlayer(tx, offerId, s.player_id)) + s.quantity <= MAX_UNITS_PER_PLAYER &&
+      (await takeUnits(tx, offerId, s.quantity, now))
+    ) {
+      // Taken with the same conditional UPDATE as a reservation, then moved to sold
+      // exactly like an on-time payment.
       await convertReservedToSold(tx, offerId, s.quantity);
       orderStatus = 'confirmed';
     } else {
-      // W6c. Paid late and the units were resold: no stock changes, refund owed.
+      // W6c. Paid late, and the units were resold or the player is at the limit: no stock
+      // changes, refund owed.
       orderStatus = 'refund_required';
     }
 

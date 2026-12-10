@@ -1,6 +1,7 @@
 import type { Clock } from '../clock.js';
 import type { Db } from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
+import { MAX_UNITS_PER_PLAYER, unitsOfPlayer } from '../inventory/limits.js';
 import { lockOffer, releaseExpired, takeUnits } from '../inventory/stock.js';
 import { ReservationError } from './errors.js';
 import { isUuid } from '../validation.js';
@@ -98,6 +99,12 @@ export async function reserve(deps: ReservationDeps, input: ReserveInput): Promi
         [offerId, playerId],
       );
       if (existing.rows[0]) throw new ReservationError('ALREADY_RESERVED', existing.rows[0].id);
+
+      // Q2c. Per-player limit, under the same offer lock (see inventory/limits.ts): units
+      // already owned plus this request must stay within the limit. Checked before stock,
+      // so the answer does not depend on how much is left.
+      const remaining = MAX_UNITS_PER_PLAYER - (await unitsOfPlayer(tx, offerId, playerId));
+      if (quantity > remaining) throw new ReservationError('LIMIT_REACHED', undefined, Math.max(remaining, 0));
 
       // Q3. The conditional UPDATE: take all `quantity` units or none.
       if (!(await takeUnits(tx, offerId, quantity, now))) throw new ReservationError('SOLD_OUT');
