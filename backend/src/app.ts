@@ -75,7 +75,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   registerAuthRoutes(app, deps);
   registerStoreRoutes(app, deps);
-  registerWebhookRoutes(app, { db: deps.db, clock: deps.clock });
+  registerWebhookRoutes(app, deps);
 
   return app;
 }
