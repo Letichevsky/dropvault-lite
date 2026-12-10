@@ -6,6 +6,8 @@ reviewed each branch read-only in the local repository before it was merged, sta
 `feat/checkout-webhook`. Vlad sent the findings to Claude Code, which fixed them. The review
 conversation itself is excerpted in [AI_REVIEW_SESSION.md](AI_REVIEW_SESSION.md).
 
+Rows 11-15 come from a second, final review of the whole repository on `docs/final`.
+
 Reviews with no new findings: `fix/payment-security` (both holes confirmed closed),
 `fix/timeouts`, the session fix in `feat/offers-api`, `feat/store-polish`, `feat/admin`.
 The `feat/auth` review found no issue in the auth code itself; its notes for the frontend are
@@ -24,3 +26,8 @@ row 7. Findings from Vlad's own testing and from Claude Code's self-checks are i
 | 8 | `useLiveStock` always preferred the last live (SSE) value over a newer list value. | After a re-fetch, an older live value could show fewer free units than really free (e.g. a reservation expired but not yet swept). | `feat/frontend-foundation` | `34dc391` the reading with the newer server time wins |
 | 9 | The `refund_required` walkthrough needed a manual database edit (stock lowered to 1). | The case could not be shown live without touching the database. | `feat/frontend-store` | `b144e1b` a seeded live single-unit car |
 | 10 | The home "Live now" shelf could show sold-out drops. | A storefront shelf showing what cannot be bought. | `feat/store-home` | `ac0b703` `inStock=true` filter |
+| 11 | DECISIONS (AI workflow) said Vlad "reviewed every step", and did not say who ran and who checked the hang audit. | An overstated account of the process. | `docs/final` | `1f10cbf` |
+| 12 | A reservation paid after its window, with the units still free, showed "expired, the units went back to stock" although the order was confirmed. | The player is told the purchase failed when it succeeded. | `docs/final` | `683f8dc` the reservation view includes its order |
+| 13 | The `refund_required` text always said the drop sold out, but the same state comes from a late payment over the per-player limit. | An untrue reason shown to the player. | `docs/final` | `683f8dc` one wording for both causes |
+| 14 | Dates followed the browser's language ("10 дек. 2026 г." in My purchases) in an English UI. | Mixed-language UI. | `docs/final` | `14dbb98` one English formatter, lint rule |
+| 15 | DECISIONS did not explain why the pay link lives 60 minutes and the reservation 5; the README did not point to the late-webhook test. | A reviewer reads it as an oversight. | `docs/final` | `2306987` |

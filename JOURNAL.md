@@ -543,3 +543,16 @@ in `DECISIONS.md`).
   wrapped on four narrow shelf columns (shelves are four-up only from `xl` now), and an admin
   holding a reservation pushed Log out 14 px into the header padding at 375 px (below `sm`
   the "Drops" link is left to the logo, which goes to the same page).
+- **2026-12-10. Untrue texts after a late payment (final independent review).** The reservation
+  page decided by the reservation status alone, so a late payment that confirmed an order
+  (units still free) was shown as "expired, units went back"; and the refund text named only
+  one of the two causes of `refund_required` (resold, or over the per-player limit, which
+  Claude added later without updating the text). The view now carries its order; one wording
+  covers both causes. Tests and four mutation checks.
+- **2026-12-10. Dates in the browser's language** ("10 дек. 2026 г."): four formatters passed no
+  locale. One English formatter module now, and a lint rule against any other.
+- **2026-12-10. The AI workflow section overstated Vlad's role** ("reviewed every step"); he read
+  every report, tested, asked and decided merges, while the line-by-line review was the
+  separate session's. Corrected, along with who ran (Claude Code) and who checked (the review
+  session) the hang audit.
+
