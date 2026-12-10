@@ -261,6 +261,22 @@ in `DECISIONS.md`).
   after expiry, when another player had taken the last unit, became `refund_required` with
   the other player's hold intact. For that last one the offer's stock was lowered to 1 in the
   database first (two players can hold at most 6 units).
+- **2026-12-10. Demo data for refund_required:** one live, single-unit rare car ("Porsche 911
+  901") in the seed; the README walks through sold out and a payment after a resale with a
+  1-minute window, without touching the database (verified end to end).
+- **2026-12-10. "Did you mean" (`feat/store-polish`).** When a fresh search has no substring match,
+  the API returns the closest names by pg_trgm word similarity (`match: "similar"`), with all
+  other filters, best first, one page; served by the trigram GIN index via `<%` with
+  `SET LOCAL pg_trgm.word_similarity_threshold`. Threshold 0.4, measured on the catalogue:
+  typos 0.57-0.91, unrelated words ~0.17. Known limit: a swap inside a 3-letter word ("bwm").
+- **2026-12-10. Loading without flicker.** `useDelayedFlag`: a cue appears only after 150 ms and
+  then stays at least 300 ms (first-load skeletons, next-page skeletons, search spinner, the
+  "updating" cue). Filter changes keep the previous results on screen (`keepPreviousData`),
+  dimmed with a thin progress line, instead of swapping the grid for skeletons.
+- **2026-12-10. Search details.** Matched text highlighted (plain string comparison, no regex
+  from user input); not on results kept from the previous search; Esc clears the field at
+  once; quiet staggered fade-up for newly mounted cards (`motion-safe`, 35 ms steps, capped);
+  every select has an inset arrow (`.select-field`).
 
 ## Problems and solutions
 
@@ -303,6 +319,16 @@ in `DECISIONS.md`).
   reservation insert holds `FOR KEY SHARE` on the offer through its foreign key, which
   conflicts with `FOR UPDATE`. The unique-index catch stays as documented defense in depth
   (it becomes reachable only if the lock were relaxed to `FOR NO KEY UPDATE`).
+- **2026-12-10. The flash on the first "Live now only" (user's report), measured.** A
+  MutationObserver on the grid showed: 11 ms after the click all 12 cards were removed and 12
+  skeletons inserted; at 26 ms (a 15 ms local response) the skeletons were removed and 12 new
+  card nodes mounted, images decoded again. Cause: a new query key has no data, so the page
+  took the "loading" branch and React unmounted every card. Only the first time, because the
+  second time the key is cached. After the fix the same measurement: no skeletons, only the 2
+  cards that left the results removed, 0 added, the 10 others the same DOM nodes.
+- **2026-12-10. A parameter Postgres could not type.** The first "did you mean" query bound `$2`
+  without using it (only "live only" did), and Postgres rejects an untyped unused parameter
+  (500). Found by the first test run; the query now binds exactly what it uses.
 
 ## AI mistakes caught
 
@@ -423,3 +449,16 @@ in `DECISIONS.md`).
   newer one is shown; two mutation checks.
 - **2026-12-10. A coin used as a game icon (user's design review).** The placeholder home page put
   the game's coin next to its name. Replaced by the game logo.
+- **2026-12-10. An unnecessary re-render on every filter change.** The "Log in to reserve" link
+  called `useLocation()` inside the reserve control, so every URL change re-rendered every live
+  card. Found by the new re-render test (one card render too many); the link is now its own
+  tiny component, the only part that depends on the URL.
+- **2026-12-10. Two weak tests found by mutation.** (1) The "no junk suggestions" test had no
+  name sharing letters with its nonsense query, so even a near-zero similarity threshold
+  passed; a name with an "X" now makes it depend on the threshold. (2) "Did-you-mean results
+  are not highlighted" could not fail: such results contain no exact occurrence by
+  definition. The redundant condition was dropped and the real one (do not mark results kept
+  from the previous search) got its own test.
+- **2026-12-10. Logged-in header overflowed on a 375 px screen** (418 px wide, Log out cut off).
+  Claude's earlier narrow-screen check was done logged out only. Fixed and re-checked on
+  every page while logged in.
