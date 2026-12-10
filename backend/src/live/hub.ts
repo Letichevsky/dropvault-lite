@@ -13,6 +13,9 @@ import { isUuid } from '../validation.js';
  *   stock    {offerId, available, serverTime}       free stock changed (public)
  *   payment  {paymentId, status, order}             only to the payment's owner
  *   resync   {serverTime}                           events may have been missed: re-fetch
+ *   offer    {offerId, serverTime}                  a new drop was created (public): re-fetch
+ *                                                   the list; which lists it belongs to depends
+ *                                                   on each client's filters, so no payload
  *
  * A stream opened with a session is bound to it: when the session row is deleted (logout,
  * replaced by a new login, cleanup) the `session_ended` notification closes its streams on
@@ -47,7 +50,7 @@ export interface LiveHubOptions {
 }
 
 /** Channels the LISTEN connection must subscribe to. */
-export const LIVE_CHANNELS = ['offer_stock', 'payment_status', 'session_ended'] as const;
+export const LIVE_CHANNELS = ['offer_stock', 'payment_status', 'session_ended', 'offer_created'] as const;
 
 export interface StreamSession {
   playerId: string;
@@ -127,6 +130,12 @@ export class LiveHub {
     }
     if (channel === 'payment_status') {
       void this.deliverPayment(payload);
+      return;
+    }
+    if (channel === 'offer_created') {
+      if (isUuid(payload) && this.connections.size > 0) {
+        this.broadcast('offer', { offerId: payload, serverTime: this.opts.clock.now() });
+      }
       return;
     }
     if (channel === 'session_ended' && /^[0-9a-f]{64}$/.test(payload)) this.closeSession(payload);
