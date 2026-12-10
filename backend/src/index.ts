@@ -8,7 +8,7 @@ import { seedIfEmpty } from './db/seed.js';
 async function main(): Promise<void> {
   const config = loadConfig();
   const clock = new SystemClock();
-  const db = createPool(config.databaseUrl);
+  const db = createPool(config.databaseUrl, config.dbPool);
   const app = buildApp({ config, clock, db });
 
   // Schema and demo data are ready on the first `docker compose up`, no manual step.
