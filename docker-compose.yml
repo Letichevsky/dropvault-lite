@@ -36,15 +36,36 @@ services:
       PROVIDER_PUBLIC_URL: http://localhost:4000
       # Local Docker is plain HTTP; in production this must be "true".
       COOKIE_SECURE: "false"
+      # The client address for rate limits comes from nginx, which overwrites X-Forwarded-For.
+      # Safe because the backend port is not published: only containers of this project can
+      # reach it without going through nginx.
+      TRUST_PROXY: uniquelocal
       PAYMENT_PROVIDER_SECRET: *payment-secret
-    ports:
-      - "3000:3000"
+    # Not published on the host: browsers reach the API only through nginx (frontend).
+    expose:
+      - "3000"
     depends_on:
       db:
         condition: service_healthy
     # Come back after a crash (e.g. the database was briefly unreachable at startup).
     restart: unless-stopped
     # SIGKILL after this; the app's own shutdown deadline (8 s) stays below it.
+    stop_grace_period: 10s
+
+  # The store: built frontend served by nginx, which also proxies /api to the backend.
+  # Open http://localhost:8080
+  frontend:
+    build:
+      context: ./frontend
+      target: runtime
+    environment:
+      # Origin of ASSETS_BASE_URL when images come from a CDN (added to the CSP). Empty: none.
+      ASSETS_ORIGIN: ""
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+    restart: unless-stopped
     stop_grace_period: 10s
 
   # Mock payment provider: pay page for the browser, webhooks to the backend.

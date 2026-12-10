@@ -35,7 +35,7 @@ export function Header() {
   return (
     <header className="border-b border-ink-800 bg-ink-900/80 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
-        <Link to="/" className="text-lg font-bold tracking-wide text-ink-100">
+        <Link to="/" aria-label="DropVault, home" className="text-lg font-bold tracking-wide text-ink-100">
           Drop<span className="text-accent-400">Vault</span>
         </Link>
         <nav aria-label="Main" className="flex items-center gap-1">

@@ -1,0 +1,84 @@
+# Rendered at container start by the image's envsubst step (only ${ASSETS_ORIGIN} is ours;
+# nginx variables like $remote_addr are left untouched).
+
+# Docker's embedded DNS. With `resolve` below, nginx follows the backend container's address
+# if it changes (restart), instead of keeping the one it saw at startup.
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+upstream backend {
+    zone backend 64k;
+    server backend:3000 resolve;
+    keepalive 16;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    client_max_body_size 64k;
+
+    gzip on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Live updates (SSE): no buffering, a read timeout longer than the heartbeat; the backend
+    # ends every stream after at most 15 minutes and the browser reconnects.
+    location = /api/events {
+        proxy_pass http://backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        # Overwrite, never append: whatever X-Forwarded-For the client sent is discarded, so
+        # the backend (TRUST_PROXY) sees exactly the address nginx saw.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+        gzip off;
+        include /etc/nginx/conf.d/security-headers.inc;
+    }
+
+    location /api/ {
+        proxy_pass http://backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        include /etc/nginx/conf.d/security-headers.inc;
+    }
+
+    # Content-hashed build output: cache forever.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        include /etc/nginx/conf.d/security-headers.inc;
+    }
+
+    location /images/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=604800" always;
+        include /etc/nginx/conf.d/security-headers.inc;
+
+        # SVGs are shown through <img>, where scripts never run. If one is opened directly,
+        # this policy keeps it inert as well.
+        location ~* \.svg$ {
+            try_files $uri =404;
+            add_header Cache-Control "public, max-age=604800" always;
+            add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox" always;
+            add_header X-Content-Type-Options "nosniff" always;
+        }
+    }
+
+    # The single-page app: every other path serves index.html, never cached.
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache" always;
+        include /etc/nginx/conf.d/security-headers.inc;
+    }
+}
