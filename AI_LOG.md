@@ -52,3 +52,9 @@ Let me review first
 ```text
 All good, commit and merge into main. From the next step on, commit as you go, not everything at the end. Move on to feat/db-schema, and when you finish the step, stop before merging like this time.
 ```
+
+## Prompt 5
+
+```text
+About payments.reservation_id being UNIQUE, one payment attempt per reservation. Before we decide, explain the pros and cons of this choice. What are the potential problems, both with keeping it like this and with allowing retries? For example, what happens to the player and the stock after a failed payment, and what happens if two payment attempts for the same reservation both succeed? Don't change any code yet, just explain and give your recommendation. Is this kind of solution used in big projects? Is it an established architectural pattern, or did you just come up with it? Also, add this to the rules in CLAUDE.md right away: in this project we do everything as optimized as possible in terms of speed, hardware load and security, the way we would in a big production project. So check every decision you make for potential problems and threats right away, and make sure it uses hardware resources efficiently. I'll stress it again: no hacks or questionable temporary solutions. We only make architecturally correct, robust solutions from the start. But stay within the brief's scope: production quality, not production scale, no overengineering.
+```

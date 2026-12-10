@@ -26,6 +26,19 @@ Stack (fixed, do not change without approval):
 Any change touching inventory, reservations, expiry or webhooks must keep these
 invariants and must be covered by tests.
 
+## Engineering quality bar
+
+- Build everything the way a large production project would: optimized for speed,
+  hardware load (CPU, memory, DB connections, queries, round trips) and security.
+- Check every decision for potential problems and threats as it is made — concurrency,
+  failure and retry paths, abuse, data leaks — not after the fact.
+- Use hardware resources efficiently: no wasted work, no unbounded queries, no N+1,
+  no needless round trips or locks held longer than necessary.
+- No hacks and no questionable temporary solutions. Only architecturally correct, robust
+  solutions from the start; prefer established patterns over invented ones, and say which
+  pattern is being used.
+- Stay within the brief's scope: production quality, not production scale. No overengineering.
+
 ## Time
 
 - All backend time comes from an injected `Clock`. Never call `Date.now()` / `new Date()`
