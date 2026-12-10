@@ -10,7 +10,9 @@ RUN --mount=type=cache,target=/root/.npm npm ci --prefix backend && npm ci --pre
 
 COPY backend backend
 COPY provider provider
+COPY scripts/run-tests.sh scripts/run-tests.sh
 
 ENV NODE_ENV=test
-# Backend first (includes the required tests), then the mock provider. Stops at the first failure.
-CMD ["sh", "-c", "set -e; echo '== backend =='; npm --prefix backend test; echo '== provider =='; npm --prefix provider test"]
+# Backend first (includes the required tests), then the mock provider. Stops at the first
+# failure; each suite has a hard time limit (SUITE_TIMEOUT_SECONDS, default 300).
+CMD ["sh", "scripts/run-tests.sh"]
