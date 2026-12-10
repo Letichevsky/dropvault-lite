@@ -139,10 +139,13 @@ describe('LiveProvider', () => {
 
     const paymentId = '9a1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f';
     qc.setQueryData(queryKeys.payment(paymentId), { id: paymentId, status: 'pending', reservationId: OFFER_ID, order: null });
+    qc.setQueryData(queryKeys.myReservations, { reservations: [], ownedUnits: [], maxUnitsPerOffer: 3, serverTime: new Date(T) });
     act(() =>
       es.emit('payment', { paymentId, status: 'succeeded', order: { id: OFFER_ID, status: 'confirmed' } }),
     );
     expect(qc.getQueryData(queryKeys.payment(paymentId))).toMatchObject({ status: 'succeeded', order: { status: 'confirmed' } });
+    // Paid: my reservation leaves the list (card, block, header counter follow).
+    expect(qc.getQueryState(queryKeys.myReservations)?.isInvalidated).toBe(true);
     act(() => liveStock.clear());
   });
 
