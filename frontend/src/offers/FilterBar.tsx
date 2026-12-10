@@ -19,10 +19,13 @@ export function FilterBar({
   filters,
   games,
   onChange,
+  searching = false,
 }: {
   filters: OfferFilters;
   games: Game[];
   onChange: (next: OfferFilters) => void;
+  /** A search request is running (already delayed against flicker by the caller). */
+  searching?: boolean;
 }) {
   const ids = { q: useId(), game: useId(), from: useId(), to: useId(), live: useId(), range: useId() };
   const [q, setQ] = useState(filters.q);
@@ -49,15 +52,39 @@ export function FilterBar({
           <label htmlFor={ids.q} className="text-xs font-medium text-ink-300">
             Search by name
           </label>
-          <input
-            id={ids.q}
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="e.g. M3 E46"
-            maxLength={100}
-            className={input}
-          />
+          <div className="relative">
+            <input
+              id={ids.q}
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                // Esc clears the search at once (no debounce: the intent is clear).
+                if (e.key === 'Escape' && q !== '') {
+                  e.preventDefault();
+                  setQ('');
+                  onChange({ ...filters, q: '' });
+                }
+              }}
+              placeholder="e.g. M3 E46"
+              maxLength={100}
+              aria-describedby={ids.q + '-hint'}
+              className={`${input} w-full pr-10`}
+            />
+            {searching && (
+              <span
+                data-testid="search-spinner"
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-ink-600 border-t-accent-400"
+              />
+            )}
+            <span id={ids.q + '-hint'} className="sr-only">
+              Press Escape to clear.
+            </span>
+          </div>
+          <span role="status" className="sr-only">
+            {searching ? 'Searching…' : ''}
+          </span>
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={ids.game} className="text-xs font-medium text-ink-300">
@@ -67,7 +94,7 @@ export function FilterBar({
             id={ids.game}
             value={filters.game}
             onChange={(e) => onChange({ ...filters, game: e.target.value })}
-            className={input}
+            className={`${input} select-field`}
           >
             <option value="">All games</option>
             {games.map((g) => (
