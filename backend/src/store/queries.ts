@@ -102,6 +102,7 @@ export interface PlayerPurchase {
   amountCents: number;
   status: string;
   purchasedAt: Date;
+  coins: number | null;
 }
 
 /**
@@ -124,9 +125,10 @@ export async function listPlayerPurchases(
     amount_cents: number;
     status: string;
     created_at: Date;
+    coins: number | null;
   }>(
     `SELECT o.id, o.offer_id, f.name AS offer_name, f.category, f.image_url, g.name AS game_name,
-            o.quantity, o.amount_cents, o.status, o.created_at
+            o.quantity, o.amount_cents, o.status, o.created_at, f.coins
        FROM orders o
        JOIN offers f ON f.id = o.offer_id
        JOIN games g ON g.id = f.game_id
@@ -148,6 +150,7 @@ export async function listPlayerPurchases(
       amountCents: r.amount_cents,
       status: r.status,
       purchasedAt: r.created_at,
+      coins: r.coins,
     })),
     hasMore: rows.length > input.limit,
   };

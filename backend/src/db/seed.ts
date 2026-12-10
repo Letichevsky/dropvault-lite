@@ -5,12 +5,22 @@ import type { Db } from './pool.js';
 
 type Category = 'currency_pack' | 'skin' | 'bundle';
 
-// Game names and art come from the user's car-art set (manifest.json); only the images
+// Game names and art come from the project's bundled art set; only the images
 // used here are copied into frontend/public/images and served as static files.
 export const SEED_GAMES = [
-  { id: 'street-kings', name: 'Street Kings', coverUrl: '/images/games/street-kings-cover.jpg' },
-  { id: 'legends-garage', name: 'Legends Garage', coverUrl: '/images/games/legends-garage-cover.jpg' },
+  { id: 'street-kings', name: 'Street Kings' },
+  { id: 'legends-garage', name: 'Legends Garage' },
 ] as const;
+
+/** Bundled art for a game (frontend/public/images/games), by naming convention. */
+export function gameArt(id: string) {
+  return {
+    coverUrl: `/images/games/${id}-tile.jpg`,
+    logoUrl: `/images/games/${id}-logo.svg`,
+    backdropUrl: `/images/games/${id}-backdrop.jpg`,
+    coinUrl: `/images/games/${id}-coin.svg`,
+  };
+}
 
 type GameId = (typeof SEED_GAMES)[number]['id'];
 
@@ -29,25 +39,27 @@ interface SeedOffer {
   stock: number;
   /** Opening time relative to seed time, in minutes. Negative = already open. */
   opensInMinutes: number;
-  /** car-art id: single car = skin, line-up = bundle. Currency packs have no art. */
+  /** Art file id: single car = skin, line-up = bundle. Currency packs have no art. */
   art?: string;
+  /** Currency pack: coins in the pack (required). Bundle: optional bonus coins. */
+  coins?: number;
 }
 
 const H = 60;
 const D = 24 * H;
 
 // Deterministic data (no randomness) so every fresh start looks the same.
-// Per game: 5 currency packs, 10 skins, 5 bundles. Opening times are relative to the
+// Per game: 5 currency packs, 10 skins, 5 bundles (3 of them with bonus coins). Opening times are relative to the
 // moment of seeding: 20 drops already live, 9 open 2-15 minutes after startup (demo),
 // the rest over the next days so the date range filter has something to show.
 // Rarer cars and line-ups cost more and have less stock.
 export const SEED_OFFERS: readonly SeedOffer[] = [
   // Street Kings: modern BMW line-up
-  { gameId: 'street-kings', name: '500 Nitro Coins', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -3 * D },
-  { gameId: 'street-kings', name: '1200 Nitro Coins', category: 'currency_pack', priceCents: 499, stock: 300, opensInMinutes: -1 * D },
-  { gameId: 'street-kings', name: '2500 Nitro Coins', category: 'currency_pack', priceCents: 999, stock: 150, opensInMinutes: -6 * H },
-  { gameId: 'street-kings', name: '6500 Nitro Coins', category: 'currency_pack', priceCents: 1999, stock: 60, opensInMinutes: 3 },
-  { gameId: 'street-kings', name: '14000 Nitro Coins', category: 'currency_pack', priceCents: 3999, stock: 20, opensInMinutes: 15 },
+  { gameId: 'street-kings', name: '500 Nitro Coins', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -3 * D, coins: 500 },
+  { gameId: 'street-kings', name: '1200 Nitro Coins', category: 'currency_pack', priceCents: 499, stock: 300, opensInMinutes: -1 * D, coins: 1200 },
+  { gameId: 'street-kings', name: '2500 Nitro Coins', category: 'currency_pack', priceCents: 999, stock: 150, opensInMinutes: -6 * H, coins: 2500 },
+  { gameId: 'street-kings', name: '6500 Nitro Coins', category: 'currency_pack', priceCents: 1999, stock: 60, opensInMinutes: 3, coins: 6500 },
+  { gameId: 'street-kings', name: '14000 Nitro Coins', category: 'currency_pack', priceCents: 3999, stock: 20, opensInMinutes: 15, coins: 14000 },
   { gameId: 'street-kings', name: 'BMW M3 E46', category: 'skin', priceCents: 1499, stock: 25, opensInMinutes: -30, art: 'bmw-m3-e46' },
   { gameId: 'street-kings', name: 'BMW M5 E39', category: 'skin', priceCents: 1799, stock: 20, opensInMinutes: 5, art: 'bmw-m5-e39' },
   { gameId: 'street-kings', name: 'BMW M4 F82', category: 'skin', priceCents: 1299, stock: 40, opensInMinutes: -2 * H, art: 'bmw-m4-f82' },
@@ -58,17 +70,17 @@ export const SEED_OFFERS: readonly SeedOffer[] = [
   { gameId: 'street-kings', name: 'BMW i7', category: 'skin', priceCents: 1999, stock: 15, opensInMinutes: 3 * H, art: 'bmw-i7' },
   { gameId: 'street-kings', name: 'BMW Z8 E52', category: 'skin', priceCents: 2999, stock: 8, opensInMinutes: 10, art: 'bmw-z8-e52' },
   { gameId: 'street-kings', name: 'BMW 8 Series E31', category: 'skin', priceCents: 2299, stock: 12, opensInMinutes: -10, art: 'bmw-8-series-e31' },
-  { gameId: 'street-kings', name: 'BMW 3 Series Line-up', category: 'bundle', priceCents: 4999, stock: 12, opensInMinutes: 2, art: 'bmw-3-series-lineup' },
-  { gameId: 'street-kings', name: 'BMW 5 Series Line-up', category: 'bundle', priceCents: 4999, stock: 15, opensInMinutes: -2 * D, art: 'bmw-5-series-lineup' },
+  { gameId: 'street-kings', name: 'BMW 3 Series Line-up', category: 'bundle', priceCents: 4999, stock: 12, opensInMinutes: 2, art: 'bmw-3-series-lineup', coins: 1000 },
+  { gameId: 'street-kings', name: 'BMW 5 Series Line-up', category: 'bundle', priceCents: 4999, stock: 15, opensInMinutes: -2 * D, art: 'bmw-5-series-lineup', coins: 2500 },
   { gameId: 'street-kings', name: 'BMW 7 Series Line-up', category: 'bundle', priceCents: 6999, stock: 6, opensInMinutes: 2 * D, art: 'bmw-7-series-lineup' },
-  { gameId: 'street-kings', name: 'BMW X5 Line-up', category: 'bundle', priceCents: 4499, stock: 20, opensInMinutes: -4 * H, art: 'bmw-x5-lineup' },
+  { gameId: 'street-kings', name: 'BMW X5 Line-up', category: 'bundle', priceCents: 4499, stock: 20, opensInMinutes: -4 * H, art: 'bmw-x5-lineup', coins: 500 },
   { gameId: 'street-kings', name: 'BMW M2 Line-up', category: 'bundle', priceCents: 3999, stock: 30, opensInMinutes: 3 * D, art: 'bmw-m2-lineup' },
   // Legends Garage: collectible icons
-  { gameId: 'legends-garage', name: '500 Garage Credits', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -4 * D },
-  { gameId: 'legends-garage', name: '1200 Garage Credits', category: 'currency_pack', priceCents: 499, stock: 250, opensInMinutes: -1 * D },
-  { gameId: 'legends-garage', name: '2500 Garage Credits', category: 'currency_pack', priceCents: 999, stock: 120, opensInMinutes: -3 * H },
-  { gameId: 'legends-garage', name: '6500 Garage Credits', category: 'currency_pack', priceCents: 1999, stock: 40, opensInMinutes: 4 },
-  { gameId: 'legends-garage', name: '14000 Garage Credits', category: 'currency_pack', priceCents: 3999, stock: 15, opensInMinutes: 6 * H },
+  { gameId: 'legends-garage', name: '500 Garage Credits', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -4 * D, coins: 500 },
+  { gameId: 'legends-garage', name: '1200 Garage Credits', category: 'currency_pack', priceCents: 499, stock: 250, opensInMinutes: -1 * D, coins: 1200 },
+  { gameId: 'legends-garage', name: '2500 Garage Credits', category: 'currency_pack', priceCents: 999, stock: 120, opensInMinutes: -3 * H, coins: 2500 },
+  { gameId: 'legends-garage', name: '6500 Garage Credits', category: 'currency_pack', priceCents: 1999, stock: 40, opensInMinutes: 4, coins: 6500 },
+  { gameId: 'legends-garage', name: '14000 Garage Credits', category: 'currency_pack', priceCents: 3999, stock: 15, opensInMinutes: 6 * H, coins: 14000 },
   { gameId: 'legends-garage', name: 'Porsche 911 930', category: 'skin', priceCents: 2499, stock: 12, opensInMinutes: -90, art: 'porsche-911-930' },
   { gameId: 'legends-garage', name: 'Porsche 911 993', category: 'skin', priceCents: 2299, stock: 15, opensInMinutes: 8, art: 'porsche-911-993' },
   { gameId: 'legends-garage', name: 'Porsche 911 992', category: 'skin', priceCents: 1999, stock: 25, opensInMinutes: -5, art: 'porsche-911-992' },
@@ -81,9 +93,9 @@ export const SEED_OFFERS: readonly SeedOffer[] = [
   { gameId: 'legends-garage', name: 'BMW M3 E30', category: 'skin', priceCents: 1999, stock: 18, opensInMinutes: 30, art: 'bmw-m3-e30' },
   { gameId: 'legends-garage', name: 'Porsche 911 Line-up', category: 'bundle', priceCents: 8999, stock: 4, opensInMinutes: 1 * D, art: 'porsche-911-lineup' },
   { gameId: 'legends-garage', name: 'Mercedes-Benz SL Line-up', category: 'bundle', priceCents: 7999, stock: 5, opensInMinutes: 5 * D, art: 'mercedes-benz-sl-lineup' },
-  { gameId: 'legends-garage', name: 'Nissan Skyline Line-up', category: 'bundle', priceCents: 5999, stock: 10, opensInMinutes: 6, art: 'nissan-skyline-lineup' },
-  { gameId: 'legends-garage', name: 'Volkswagen Golf GTI Line-up', category: 'bundle', priceCents: 3999, stock: 40, opensInMinutes: -5 * D, art: 'volkswagen-golf-gti-lineup' },
-  { gameId: 'legends-garage', name: 'BMW M3 Line-up', category: 'bundle', priceCents: 5999, stock: 20, opensInMinutes: -45, art: 'bmw-m3-lineup' },
+  { gameId: 'legends-garage', name: 'Nissan Skyline Line-up', category: 'bundle', priceCents: 5999, stock: 10, opensInMinutes: 6, art: 'nissan-skyline-lineup', coins: 2500 },
+  { gameId: 'legends-garage', name: 'Volkswagen Golf GTI Line-up', category: 'bundle', priceCents: 3999, stock: 40, opensInMinutes: -5 * D, art: 'volkswagen-golf-gti-lineup', coins: 500 },
+  { gameId: 'legends-garage', name: 'BMW M3 Line-up', category: 'bundle', priceCents: 5999, stock: 20, opensInMinutes: -45, art: 'bmw-m3-lineup', coins: 1000 },
 ];
 
 /** Root-relative URL of an offer's art, or null for currency packs. */
@@ -119,9 +131,16 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
     }
 
     await client.query(
-      `INSERT INTO games (id, name, cover_url)
-       SELECT * FROM unnest($1::text[], $2::text[], $3::text[])`,
-      [SEED_GAMES.map((g) => g.id), SEED_GAMES.map((g) => g.name), SEED_GAMES.map((g) => g.coverUrl)],
+      `INSERT INTO games (id, name, cover_url, logo_url, backdrop_url, coin_url)
+       SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])`,
+      [
+        SEED_GAMES.map((g) => g.id),
+        SEED_GAMES.map((g) => g.name),
+        SEED_GAMES.map((g) => gameArt(g.id).coverUrl),
+        SEED_GAMES.map((g) => gameArt(g.id).logoUrl),
+        SEED_GAMES.map((g) => gameArt(g.id).backdropUrl),
+        SEED_GAMES.map((g) => gameArt(g.id).coinUrl),
+      ],
     );
     await client.query(
       `INSERT INTO players (username, display_name, password_hash, created_at)
@@ -129,10 +148,10 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
       [players.map((p) => p.username), players.map((p) => p.displayName), players.map((p) => p.passwordHash), now],
     );
     await client.query(
-      `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, created_at)
-       SELECT g, n, c, p, i, o, s, $8
-       FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::text[], $6::timestamptz[], $7::int[])
-         AS t(g, n, c, p, i, o, s)`,
+      `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, coins, created_at)
+       SELECT g, n, c, p, i, o, s, k, $9
+       FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::text[], $6::timestamptz[], $7::int[], $8::int[])
+         AS t(g, n, c, p, i, o, s, k)`,
       [
         SEED_OFFERS.map((o) => o.gameId),
         SEED_OFFERS.map((o) => o.name),
@@ -141,6 +160,7 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
         SEED_OFFERS.map(offerImageUrl),
         SEED_OFFERS.map((o) => new Date(now.getTime() + o.opensInMinutes * 60_000)),
         SEED_OFFERS.map((o) => o.stock),
+        SEED_OFFERS.map((o) => o.coins ?? null),
         now,
       ],
     );

@@ -52,8 +52,29 @@ describe('seed', () => {
       if (o.category === 'currency_pack') expect(o.image_url).toBeNull();
       else expect(o.image_url).toMatch(/^\/images\/offers\/[a-z-]+\/[a-z0-9-]+\.jpg$/);
     }
-    const games = await db.query<{ cover_url: string }>('SELECT cover_url FROM games');
-    for (const g of games.rows) expect(g.cover_url).toMatch(/^\/images\/games\/[a-z-]+-cover\.jpg$/);
+    const games = await db.query<{ id: string; cover_url: string; logo_url: string; backdrop_url: string; coin_url: string }>(
+      'SELECT id, cover_url, logo_url, backdrop_url, coin_url FROM games',
+    );
+    for (const g of games.rows) {
+      expect(g).toMatchObject({
+        cover_url: `/images/games/${g.id}-tile.jpg`,
+        logo_url: `/images/games/${g.id}-logo.svg`,
+        backdrop_url: `/images/games/${g.id}-backdrop.jpg`,
+        coin_url: `/images/games/${g.id}-coin.svg`,
+      });
+    }
+  });
+
+  it('every currency pack has its coin amount (matching its name); 3 bundles per game carry bonus coins', async () => {
+    const packs = await db.query<{ name: string; coins: number }>(
+      `SELECT name, coins FROM offers WHERE category = 'currency_pack'`,
+    );
+    expect(packs.rows).toHaveLength(10);
+    for (const p of packs.rows) expect(p.name.startsWith(`${p.coins} `)).toBe(true);
+    const bonus = await db.query<{ game_id: string; n: number }>(
+      `SELECT game_id, count(*)::int AS n FROM offers WHERE category = 'bundle' AND coins IS NOT NULL GROUP BY game_id`,
+    );
+    expect(bonus.rows.map((r) => r.n)).toEqual([3, 3]);
   });
 
   it('starts every offer with nothing reserved or sold', async () => {

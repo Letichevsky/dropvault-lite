@@ -37,8 +37,13 @@ const envSchema = z.object({
   LOGIN_MAX_FAILURES_PER_USERNAME: z.coerce.number().int().min(1).default(5),
   LOGIN_MAX_FAILURES_PER_IP: z.coerce.number().int().min(1).default(20),
   LOGIN_WINDOW_MINUTES: z.coerce.number().int().min(1).default(15),
-  // Fastify trustProxy: which proxies may set X-Forwarded-For (so the real client IP is
-  // used for rate limiting). Empty = trust none. Example: "uniquelocal" behind nginx in Docker.
+  // Fastify trustProxy: which proxy addresses may set X-Forwarded-For, so the real client IP
+  // is used for rate limits. Empty = trust none. In Docker: "uniquelocal" (private ranges),
+  // which is safe only together with two guarantees from docker-compose: nginx overwrites
+  // X-Forwarded-For with the address it saw (so the chain has exactly one, proxy-set value),
+  // and the backend port is not published (only our own containers can reach it directly).
+  // A hop count does not do this in Fastify: trustProxy 1 yields the proxy's own address
+  // (verified), and true would trust a client-forged header.
   TRUST_PROXY: z.string().default(''),
   // Max time to receive a whole request (headers + body) from a client. Stops a client that
   // sends its body very slowly (slowloris) from holding a connection forever. It does not

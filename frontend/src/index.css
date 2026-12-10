@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* Design tokens. Dark, car-showroom look matching the game art. */
+@theme {
+  --color-ink-950: #0b0c0f;
+  --color-ink-900: #121418;
+  --color-ink-800: #1a1d23;
+  --color-ink-700: #252a32;
+  --color-ink-600: #343b45;
+  --color-ink-400: #7c8593;
+  --color-ink-300: #a3abb7;
+  --color-ink-100: #e6e9ee;
+  --color-accent-500: #2fc6e8;
+  --color-accent-400: #5bd6f0;
+  --color-gold-400: #e2b866;
+  --color-ok-400: #43d18b;
+  --color-warn-400: #f2b94b;
+  --color-danger-400: #f2686b;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+html {
+  background-color: var(--color-ink-950);
+  color: var(--color-ink-100);
+}
+
+/* A focus ring that is always visible for keyboard users (and only for them). */
+:focus-visible {
+  outline: 2px solid var(--color-accent-400);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

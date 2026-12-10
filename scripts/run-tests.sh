@@ -20,4 +20,5 @@ run_suite() {
 
 run_suite backend || exit $?
 run_suite provider || exit $?
+run_suite frontend || exit $?
 echo "== all suites passed =="

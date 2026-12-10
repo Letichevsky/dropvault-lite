@@ -74,8 +74,51 @@ describe('reserve rules', () => {
     const ok = results.filter((r) => r.status === 'fulfilled');
     const refused = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     expect(ok).toHaveLength(1);
-    for (const r of refused) expect(r.reason).toMatchObject({ code: 'ALREADY_RESERVED' });
+    const winner = (ok[0] as PromiseFulfilledResult<{ id: string }>).value.id;
+    // Every refused request, also those that lost the race at the unique index, gets the id.
+    for (const r of refused) expect(r.reason).toMatchObject({ code: 'ALREADY_RESERVED', reservationId: winner });
     expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 2 });
+  });
+
+  it('a writer that skips the lock protocol still cannot create a second active reservation', async () => {
+    // Another writer inserts an active reservation WITHOUT taking the offer lock and keeps it
+    // uncommitted. Its foreign key check holds FOR KEY SHARE on the offer row, which conflicts
+    // with reserve()'s FOR UPDATE: reserve() waits on the offer row, then sees the committed
+    // reservation and answers ALREADY_RESERVED with its id. (This is also why the
+    // unique-index catch in reserve() is unreachable while the lock is FOR UPDATE.)
+    const offerId = await createOffer(db, { stock: 5, opensAt: T0, now: T0 });
+    const other = await db.connect();
+    try {
+      await other.query('BEGIN');
+      const { rows } = await other.query<{ id: string }>(
+        `INSERT INTO reservations (offer_id, player_id, quantity, status, created_at, expires_at)
+         VALUES ($1, $2, 1, 'active', $3, $4) RETURNING id`,
+        [offerId, p(8), T0, new Date(T0.getTime() + 300_000)],
+      );
+      const attempt = reserve(deps(), { offerId, playerId: p(8), quantity: 1 });
+      attempt.catch(() => undefined); // asserted below; avoid an unhandled rejection meanwhile
+
+      // Commit only once reserve() is really waiting on the offer row lock (not a fixed sleep).
+      let waiting = false;
+      for (let i = 0; i < 100 && !waiting; i++) {
+        const { rows: w } = await db.query(
+          `SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+              AND query LIKE 'SELECT opens_at FROM offers WHERE id = $1 FOR UPDATE%'`,
+        );
+        waiting = w.length > 0;
+        if (!waiting) await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(waiting).toBe(true);
+      await other.query('COMMIT');
+
+      await expect(attempt).rejects.toMatchObject({ code: 'ALREADY_RESERVED', reservationId: rows[0]!.id });
+      expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 0 });
+    } finally {
+      other.release();
+      // The row above was inserted without its counter; do not leave it for later tests.
+      await db.query('DELETE FROM reservations WHERE offer_id = $1', [offerId]);
+    }
   });
 
   it('a player holding the last units is told ALREADY_RESERVED, not SOLD_OUT', async () => {

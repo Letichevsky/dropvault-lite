@@ -1,0 +1,83 @@
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { useLogout, useMe } from '../api/queries';
+import { useLiveStatus } from '../live/LiveProvider';
+
+const STATUS_TEXT = {
+  connecting: 'Connecting to live updates',
+  connected: 'Live updates on',
+  reconnecting: 'Reconnecting to live updates',
+  paused: 'Live updates paused while the tab is hidden',
+} as const;
+
+function LiveIndicator() {
+  const status = useLiveStatus();
+  const color =
+    status === 'connected' ? 'bg-ok-400' : status === 'reconnecting' ? 'bg-warn-400 animate-pulse' : 'bg-ink-400';
+  return (
+    <span className="flex items-center gap-2 text-xs text-ink-300" role="status">
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${color}`} />
+      <span className="hidden sm:inline">{status === 'connected' ? 'Live' : status === 'paused' ? 'Paused' : 'Connecting…'}</span>
+      <span className="sr-only">{STATUS_TEXT[status]}</span>
+    </span>
+  );
+}
+
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-ink-700 text-ink-100' : 'text-ink-300 hover:text-ink-100'}`;
+
+export function Header() {
+  const me = useMe();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const next = encodeURIComponent(location.pathname + location.search);
+
+  return (
+    <header className="border-b border-ink-800 bg-ink-900/80 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
+        <Link to="/" aria-label="DropVault, home" className="text-lg font-bold tracking-wide text-ink-100">
+          Drop<span className="text-accent-400">Vault</span>
+        </Link>
+        <nav aria-label="Main" className="flex items-center gap-1">
+          <NavLink to="/" end className={navClass}>
+            Drops
+          </NavLink>
+          {me.data && (
+            <NavLink to="/purchases" className={navClass}>
+              My purchases
+            </NavLink>
+          )}
+        </nav>
+        <div className="ml-auto flex items-center gap-4">
+          <LiveIndicator />
+          {me.data ? (
+            <>
+              <span className="text-sm text-ink-300">
+                <span className="sr-only">Logged in as </span>
+                {me.data.displayName}
+              </span>
+              <button
+                type="button"
+                onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/') })}
+                disabled={logout.isPending}
+                className="rounded-md border border-ink-600 px-3 py-1.5 text-sm text-ink-100 hover:border-ink-400 disabled:opacity-50"
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            !me.isPending &&
+            location.pathname !== '/login' && (
+              <Link
+                to={`/login?next=${next}`}
+                className="rounded-md bg-accent-500 px-3 py-1.5 text-sm font-semibold text-ink-950 hover:bg-accent-400"
+              >
+                Log in
+              </Link>
+            )
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

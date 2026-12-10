@@ -74,7 +74,9 @@ describe('store routes', () => {
       serverTime: '2026-12-10T12:00:00.000Z',
     });
 
-    expect((await reserve(aliceToken, offerId, 1)).json()).toEqual({ error: 'ALREADY_RESERVED' });
+    const reservationId = ok.json().reservation.id as string;
+    // Points the client to the reservation it already holds.
+    expect((await reserve(aliceToken, offerId, 1)).json()).toEqual({ error: 'ALREADY_RESERVED', reservationId });
     expect((await reserve(bobToken, offerId, 1)).statusCode).toBe(409); // SOLD_OUT
     expect((await reserve(bobToken, later, 1)).json()).toEqual({ error: 'NOT_OPEN' });
     expect((await reserve(bobToken, later, 4)).json()).toEqual({ error: 'INVALID_QUANTITY' });

@@ -103,8 +103,16 @@ export function registerOfferRoutes(app: FastifyInstance, deps: { db: Db; clock:
   app.get('/api/games', async (_request, reply) => {
     const games = await listGames(db);
     reply.header('cache-control', 'public, max-age=300');
+    const url = (path: string) => assetUrl(config.assetsBaseUrl, path)!;
     return {
-      games: games.map((g) => ({ id: g.id, name: g.name, coverUrl: assetUrl(config.assetsBaseUrl, g.coverPath) })),
+      games: games.map((g) => ({
+        id: g.id,
+        name: g.name,
+        coverUrl: url(g.coverPath),
+        logoUrl: url(g.logoPath),
+        backdropUrl: url(g.backdropPath),
+        coinUrl: url(g.coinPath),
+      })),
     };
   });
 }

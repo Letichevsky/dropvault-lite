@@ -177,3 +177,25 @@ And two questions where I want your options in the plan. First: how to show the 
 Don't touch the admin page yet, it'll be a separate step after the frontend.
 Propose the screens and components, how state, SSE and infinite scroll work, which libraries you'd use and why, and split the work into 2–3 branches. Wait for my approval.
 ```
+
+## Prompt 16
+
+```text
+Great work, and thanks for admitting plainly that the "accepted trade-off" was actually a leak. I approve the plan. On the four decisions: first, yes, option B, a fan of up to 7 coins plus the amount label. Second, yes, option B, bonus coins in 2–3 bundles per game with a badge. Third, yes, fix the bottom text on the coins in our copy so it reads upright. Fourth, Playwright yes, but at the very end, in a separate profile and only if there's time left; the main test command doesn't depend on it.
+
+Two additions. First: after each frontend branch, stop so I can open the store in the browser and look at it before you move on. Second: basic accessibility — keyboard navigation, a visible focus, clear button labels, and the countdowns must not be read out by a screen reader every second.
+
+And about the stack. Use Tailwind CSS for styling instead of CSS Modules. Use zod on the frontend too: for login form validation and for checking API responses and SSE events when they arrive; consider whether to move the schemas into a shared package for the backend and the frontend. For live stock, compare your own useSyncExternalStore store with Zustand and pick one with a justification.
+
+Start feat/frontend-foundation. As usual: commit as you go, tests and mutation checks, push the branch and stop before merging.
+```
+
+## Prompt 17
+
+```text
+Great work, especially being upfront about TRUST_PROXY and the red test. I've looked at the store in the browser. On the 401 from /api/auth/me — we keep it as is, it's the right semantics. One finding from the review: useLiveStock always prefers the last SSE value over the list's value, but it's not always fresher. For example, a reservation has expired and the sweeper hasn't released it yet: a re-fetched list already shows more free units, while the card keeps the older SSE value until the next event. Keep the server time with each value and show whichever is newer. A test and a mutation check. Then merge feat/frontend-foundation into main and push.
+
+And one note on the look. Coins are currency, not a game's icon. Right now on the home page, under the game tiles, a coin sits next to the name as a round game logo, and it shouldn't. Use the coins only where it's about currency: on coin packs and on the bundles' bonus badge. To mark a game, use its logo or just its name. That also applies to the game badge on offer cards in the next branch. We'll refresh the overall design later, as a separate step.
+
+Next is feat/frontend-store as planned: the game picker, the offer list with filters in the URL, infinite scroll, skeletons, cards with the game badge, coin art and the bonus badge, countdowns, the reservation page, the redirect to the provider and the post-payment page, My purchases, and all the error states. At the end, do a manual walkthrough in the browser of the scenarios from the plan: a drop opens during the demo, a purchase, a duplicate webhook via the demo button, a reservation expiring, and a resold drop ending in refund_required. As usual: commit as you go, tests and mutation checks, push the branch and stop so I can look at the store in the browser.
+```

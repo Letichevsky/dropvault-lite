@@ -12,6 +12,10 @@ short reservations, and purchases confirmed only by a payment provider webhook.
 docker compose up --build
 ```
 
+Open the store at **http://localhost:8080**. nginx serves the app and proxies `/api` to the
+backend, which is not published on the host. The mock payment provider's pay page is on
+http://localhost:4000.
+
 The database is migrated and seeded on first start. Drop opening times are relative to
 the moment of seeding, so a fresh demo needs a fresh database:
 

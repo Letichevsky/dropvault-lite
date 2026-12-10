@@ -81,7 +81,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // One error shape for the whole API.
   app.setErrorHandler((err, request, reply) => {
-    if (err instanceof ReservationError) return reply.code(RESERVATION_STATUS[err.code]).send({ error: err.code });
+    if (err instanceof ReservationError) {
+      return reply
+        .code(RESERVATION_STATUS[err.code])
+        .send(err.reservationId ? { error: err.code, reservationId: err.reservationId } : { error: err.code });
+    }
     if (err instanceof CheckoutError) return reply.code(CHECKOUT_STATUS[err.code]).send({ error: err.code });
     const e = err as { code?: string; statusCode?: number; message?: string };
     // Body parsing errors (bad JSON, wrong content type, too large) keep their 4xx status.
