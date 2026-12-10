@@ -28,7 +28,8 @@ services:
     environment:
       PORT: "3000"
       DATABASE_URL: postgres://dropvault:dropvault@db:5432/dropvault
-      RESERVATION_TTL_MINUTES: "5"
+      # 5 minutes by default (the brief). For a demo: RESERVATION_TTL_MINUTES=1 docker compose up
+      RESERVATION_TTL_MINUTES: "${RESERVATION_TTL_MINUTES:-5}"
       # Empty: images are served by the frontend. Set to a CDN origin to serve them from there.
       ASSETS_BASE_URL: ""
       # Browser-facing origins: the store (CSRF check, payment return URL) and the provider.
