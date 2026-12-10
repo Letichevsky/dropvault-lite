@@ -5,10 +5,12 @@ import type { Config } from './config.js';
 import type { Db } from './db/pool.js';
 import { registerAuthRoutes } from './http/auth-routes.js';
 import { csrfGuard } from './http/csrf.js';
+import { registerEventsRoute } from './http/events-route.js';
 import { registerOfferRoutes } from './http/offer-routes.js';
 import { registerStoreRoutes } from './http/store-routes.js';
 import { registerWebhookRoutes } from './http/webhook-routes.js';
 import { CheckoutError, type CheckoutErrorCode } from './payments/errors.js';
+import { LiveHub, type LiveHubOptions } from './live/hub.js';
 import { ReservationError, type ReservationErrorCode } from './reservations/errors.js';
 
 export interface AppDeps {
@@ -17,6 +19,15 @@ export interface AppDeps {
   db: Db;
   /** Defaults to on, except under NODE_ENV=test. Tests pass a capturing logger. */
   logger?: FastifyServerOptions['logger'];
+  /** Live updates (SSE): on in production, off by default so most tests open no streams. */
+  live?: boolean;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** The live update hub, when live updates are on. Fed by the LISTEN connection. */
+    live: LiveHub | null;
+  }
 }
 
 // Expected business outcomes -> HTTP status. The code is returned as-is for the client.
@@ -93,6 +104,17 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerAuthRoutes(app, deps);
   registerStoreRoutes(app, deps);
   registerWebhookRoutes(app, deps);
+
+  const live = deps.live
+    ? new LiveHub({ db: deps.db, clock: deps.clock, log: app.log, ...deps.config.sse } satisfies LiveHubOptions)
+    : null;
+  app.decorate('live', live);
+  if (live) {
+    registerEventsRoute(app, { db: deps.db, clock: deps.clock, hub: live });
+    // Streams never finish by themselves: end them before Fastify waits for in-flight
+    // requests, or app.close() (and the shutdown) would hang on them.
+    app.addHook('preClose', async () => live.closeAll());
+  }
 
   return app;
 }
