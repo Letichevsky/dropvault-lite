@@ -61,6 +61,8 @@ export type Offer = z.infer<typeof offerSchema>;
 export const offersPageSchema = z.object({
   offers: z.array(offerSchema),
   nextCursor: z.string().nullable(),
+  // "similar": nothing contained the search text; these are the closest names (did you mean).
+  match: z.enum(['exact', 'similar']).default('exact'),
   serverTime: isoDate,
 });
 export type OffersPage = z.infer<typeof offersPageSchema>;
