@@ -1,5 +1,6 @@
 import { hashPassword } from '../auth/password.js';
 import type { Clock } from '../clock.js';
+import type { PoolClient } from 'pg';
 import type { Db } from './pool.js';
 
 type Category = 'currency_pack' | 'skin' | 'bundle';
@@ -79,11 +80,18 @@ export const SEED_OFFERS: readonly SeedOffer[] = [
 
 /**
  * Seeds games, players and offers if the database is empty. Returns true if it seeded.
- * Runs in one transaction; the table lock makes concurrent seeders wait and then skip.
+ *
+ * - Cheap EXISTS check first, so a normal restart does no hashing and no writes.
+ * - Password hashing (scrypt, deliberately CPU-heavy) happens only when seeding, and
+ *   outside the transaction so no lock is held during CPU work.
+ * - Inside the transaction the table lock plus a re-check make concurrent seeders safe:
+ *   the second one waits, sees data and skips.
+ * - One INSERT per table via unnest(): 3 round trips instead of one per row.
  */
 export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
+  if (await hasData(db)) return false;
+
   const now = clock.now();
-  // Hash outside the transaction: it is CPU work and needs no DB state.
   const players = await Promise.all(
     SEED_PLAYERS.map(async (p) => ({ ...p, passwordHash: await hashPassword(p.password) })),
   );
@@ -92,30 +100,36 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
   try {
     await client.query('BEGIN');
     await client.query('LOCK TABLE games IN EXCLUSIVE MODE');
-    const { rows } = await client.query<{ count: string }>('SELECT count(*) FROM games');
-    if (Number(rows[0]?.count) > 0) {
+    if (await hasData(client)) {
       await client.query('ROLLBACK');
       return false;
     }
 
-    for (const g of SEED_GAMES) {
-      await client.query('INSERT INTO games (id, name) VALUES ($1, $2)', [g.id, g.name]);
-    }
-    for (const p of players) {
-      await client.query(
-        `INSERT INTO players (username, display_name, password_hash, created_at)
-         VALUES ($1, $2, $3, $4)`,
-        [p.username, p.displayName, p.passwordHash, now],
-      );
-    }
-    for (const o of SEED_OFFERS) {
-      const opensAt = new Date(now.getTime() + o.opensInMinutes * 60_000);
-      await client.query(
-        `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [o.gameId, o.name, o.category, o.priceCents, opensAt, o.stock, now],
-      );
-    }
+    await client.query(
+      `INSERT INTO games (id, name)
+       SELECT * FROM unnest($1::text[], $2::text[])`,
+      [SEED_GAMES.map((g) => g.id), SEED_GAMES.map((g) => g.name)],
+    );
+    await client.query(
+      `INSERT INTO players (username, display_name, password_hash, created_at)
+       SELECT u, d, h, $4 FROM unnest($1::text[], $2::text[], $3::text[]) AS t(u, d, h)`,
+      [players.map((p) => p.username), players.map((p) => p.displayName), players.map((p) => p.passwordHash), now],
+    );
+    await client.query(
+      `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, created_at)
+       SELECT g, n, c, p, o, s, $7
+       FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::timestamptz[], $6::int[])
+         AS t(g, n, c, p, o, s)`,
+      [
+        SEED_OFFERS.map((o) => o.gameId),
+        SEED_OFFERS.map((o) => o.name),
+        SEED_OFFERS.map((o) => o.category),
+        SEED_OFFERS.map((o) => o.priceCents),
+        SEED_OFFERS.map((o) => new Date(now.getTime() + o.opensInMinutes * 60_000)),
+        SEED_OFFERS.map((o) => o.stock),
+        now,
+      ],
+    );
     await client.query('COMMIT');
     return true;
   } catch (err) {
@@ -124,4 +138,9 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
   } finally {
     client.release();
   }
+}
+
+async function hasData(q: Db | PoolClient): Promise<boolean> {
+  const { rows } = await q.query<{ exists: boolean }>('SELECT EXISTS (SELECT 1 FROM games) AS exists');
+  return rows[0]?.exists === true;
 }
