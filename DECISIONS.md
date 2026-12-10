@@ -64,7 +64,8 @@ Where reservation state lives and how expiry fires.
 ## 3. Webhooks
 
 How webhooks are made idempotent, and what happens when a `succeeded` webhook arrives
-after the reservation already expired and the units were resold.
+after the reservation already expired and the units were resold. Also: how the webhook is
+authenticated and why the amount cannot be tampered with.
 
 - **Options considered:**
   - De-duplicate in memory or in a cache with TTL (lost on restart, not atomic with the
@@ -75,7 +76,22 @@ after the reservation already expired and the units were resold.
     business logic and fails on a constraint).
   - Late success: always refund; or always confirm and let stock go negative; or re-take
     stock if free, otherwise mark the order for refund.
-- **Choice:** (`backend/src/payments/webhook.ts`)
+  - Authentication: none (rejected, see below), a secret in the URL, mutual TLS, IP
+    allow-list, or an HMAC signature over the raw body and a timestamp.
+- **Choice:** (`backend/src/payments/webhook.ts`, `signing.ts`, `http/webhook-routes.ts`)
+  - **Authenticated webhook, mandatory.** The provider sends
+    `X-Signature: t=<unix seconds>,v1=HMAC-SHA256(secret, "<t>.<raw body>")` (Stripe's
+    scheme). The store verifies over the exact raw bytes, before parsing, with a
+    constant-time comparison, and refuses timestamps more than 5 minutes off its clock
+    (replay of a captured request). Missing, malformed, wrong or stale signature → `401`,
+    nothing written. The shared secret is required config; the app does not start without it.
+  - **Amount integrity, end to end.** The amount is fixed in the payment intent when it is
+    created (a retry returns the stored amount, never a re-priced one). The pay link the
+    browser carries is signed over payment id, amount, description, return URL and expiry;
+    the provider refuses an altered or expired link and re-verifies the form fields on
+    submit. The provider reports the charged amount in the signed webhook, and the store
+    requires it to equal `payments.amount_cents`; otherwise `422 AMOUNT_MISMATCH`, logged as
+    an error, no order, nothing written.
   - **One payment intent per reservation** (`UNIQUE(payments.reservation_id)`, the Stripe
     PaymentIntent pattern). `failed` is not final: the player pays again on the same intent
     while the window is open. `succeeded` is final; a `failed` arriving after it is ignored.
@@ -86,7 +102,8 @@ after the reservation already expired and the units were resold.
     so recorded and applied commit together and a redelivery changes nothing.
     (2) The payment state machine plus `UNIQUE(orders.payment_id)` and
     `UNIQUE(orders.reservation_id)`: even a different event saying `succeeded` for the same
-    payment cannot create a second order. Duplicates get `200`, so the provider stops retrying.
+    payment cannot create a second order. Duplicates get `200`, so the provider stops
+    retrying. A replay inside the 5-minute signature window is therefore harmless too.
   - **Late success.** Under the offer lock the expired reservation is released first, then
     the units are taken again with the same conditional `UPDATE` reservation uses
     (`takeUnits`). Free stock: the order is `confirmed`. Units resold: the order is
@@ -94,19 +111,19 @@ after the reservation already expired and the units were resold.
     My purchases.
   - **A pending payment never holds units.** Expiry does not look at payments; a webhook
     that never comes changes nothing.
-  - **Strict input.** Only `succeeded` and `failed` are accepted. Malformed JSON, non-JSON,
-    missing or invalid fields → `400`/`415`; unknown payment → `404`; an event id reused for
-    another payment → `409`. Each is logged and nothing is written.
-  Proof: `test/required/duplicate-webhook.test.ts` (twice, 10 times in parallel, two
-  different events: one order); `test/webhook.test.ts` (retry after failure, late success
-  with and without free stock, pending never blocks expiry, rejected webhooks leave the
-  database unchanged).
-- **Trade-off accepted:** a late payment whose units were resold ends as `refund_required`
-  instead of being honoured. The player is charged and must be refunded (out of scope: no
-  real refunds), but stock is never oversold. Every webhook takes the offer lock, so it
-  queues with reservations of the same offer; redeliveries are filtered out before that
-  lock. The mock provider is not asked to cancel the intent when a reservation expires
-  (a real integration would); the late-success path covers it.
+  - **Strict input.** Only `succeeded` and `failed` are accepted. Invalid JSON or fields →
+    `400`, non-JSON → `415`, unknown payment → `404`, event id reused for another payment →
+    `409`. Each is logged and nothing is written.
+  Proof: `test/payment-security.test.ts` (unsigned, wrong secret, body changed after signing,
+  malformed header, stale and future timestamps, tampered amount, signed pay link, stored
+  retry amount); `test/required/duplicate-webhook.test.ts`; `test/webhook.test.ts`. Each
+  security check was disabled once to confirm its tests fail.
+- **Trade-off accepted:** one shared symmetric secret for both directions keeps the demo
+  simple; a real integration would use separate secrets per direction from a secret store,
+  with rotation (accepting two secrets during a switch). A late payment whose units were
+  resold ends as `refund_required` instead of being honoured: the player must be refunded
+  (no real refunds here), but stock is never oversold. Every webhook takes the offer lock;
+  redeliveries are filtered out before that lock.
 
 ## AI workflow
 
