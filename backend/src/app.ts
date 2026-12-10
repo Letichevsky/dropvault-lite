@@ -19,6 +19,10 @@ export interface AppDeps {
 export function buildApp(deps: AppDeps): FastifyInstance {
   const app = Fastify({ logger: deps.logger ?? process.env.NODE_ENV !== 'test' });
 
+  // The API speaks JSON only. Fastify also parses text/plain by default; removing it
+  // makes any non-JSON body a clear 415 instead of a confusing validation error.
+  app.removeContentTypeParser('text/plain');
+
   // One error shape for the whole API. Body parsing errors (bad JSON, wrong content type,
   // too large) keep their 4xx status; anything unexpected is a 500 without internals.
   app.setErrorHandler((err, request, reply) => {
