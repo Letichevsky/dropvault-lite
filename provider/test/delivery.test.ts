@@ -12,13 +12,16 @@ const event: WebhookEvent = {
 
 function fakeFetch(responses: Array<number | Error>) {
   const calls: Array<{ url: string; raw: string; signature: string }> = [];
+  const returned: Response[] = [];
   const fn = (async (url: string, init: RequestInit) => {
     calls.push({ url, raw: init.body as string, signature: (init.headers as Record<string, string>)['x-signature']! });
     const next = responses.shift();
     if (next instanceof Error) throw next;
-    return new Response(null, { status: next ?? 200 });
+    const res = new Response(JSON.stringify({ error: `status ${next ?? 200}` }), { status: next ?? 200 });
+    returned.push(res);
+    return res;
   }) as unknown as typeof fetch;
-  return { fn, calls };
+  return { fn, calls, returned };
 }
 
 const noSleep = async () => undefined;
@@ -52,8 +55,21 @@ describe('deliverWebhook', () => {
     expect(delays).toEqual([100, 200]); // exponential backoff
   });
 
+  it('retries 401 (clock skew, secret rotation): each attempt is re-signed', async () => {
+    const { fn, calls } = fakeFetch([401, 401, 200]);
+    expect(await deliverWebhook(event, { ...base, fetch: fn })).toBe('delivered');
+    expect(calls).toHaveLength(3);
+  });
+
+  it('reads every response body, so no connection is left waiting', async () => {
+    const { fn, returned } = fakeFetch([503, 422]);
+    expect(await deliverWebhook(event, { ...base, fetch: fn })).toBe('rejected');
+    expect(returned).toHaveLength(2);
+    expect(returned.every((r) => r.bodyUsed)).toBe(true);
+  });
+
   it('stops on a permanent 4xx rejection', async () => {
-    const { fn, calls } = fakeFetch([401]);
+    const { fn, calls } = fakeFetch([422]);
     expect(await deliverWebhook(event, { ...base, fetch: fn })).toBe('rejected');
     expect(calls).toHaveLength(1);
   });

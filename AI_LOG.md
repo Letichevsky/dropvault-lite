@@ -131,3 +131,12 @@ First: the timestamp tolerance for the webhook signature is 5 minutes. Why exact
 Second: can the test command hang and give neither a pass nor a failure? For example, a single test that waits forever, or a process that doesn't exit after the tests because of an open DB pool, timers, and later SSE connections. What protects against that right now, and do we need to add anything?
 And while you're at it, go through the whole codebase and check for other places where something could hang forever without giving any result: database queries, waiting for a connection from the pool, calls between services, webhook delivery, background jobs, graceful shutdown. For each one, tell me what bounds it right now and where there's no protection.
 ```
+
+## Prompt 13
+
+```text
+Great audit, especially that you checked the behavior by experiment instead of guessing. I agree with the plan. Merge fix/payment-security into main and push.
+Then the fix/timeouts branch, everything from your audit: query_timeout, keepAlive and idle_in_transaction_session_timeout for the pool; requestTimeout in Fastify; a hard shutdown deadline and protection against a second SIGTERM in both services, keeping in mind that SSE connections are coming next; the provider retries 401 and reads the response body; an outer time limit on the test command and explicit Vitest timeouts. Add a restart policy for the backend and the provider in compose.
+Don't build a durable webhook delivery queue in the provider: it's a mock, so a shutdown deadline is enough, plus one line in the README that a real system would have a durable queue here.
+A test for each item where it can be checked, and mutation checks, as before. Log in the JOURNAL that this was found from my question about hanging. Push the branch and stop before merging.
+```

@@ -40,9 +40,17 @@ const envSchema = z.object({
   // Fastify trustProxy: which proxies may set X-Forwarded-For (so the real client IP is
   // used for rate limiting). Empty = trust none. Example: "uniquelocal" behind nginx in Docker.
   TRUST_PROXY: z.string().default(''),
+  // Max time to receive a whole request (headers + body) from a client. Stops a client that
+  // sends its body very slowly (slowloris) from holding a connection forever. It does not
+  // limit how long a response may stream (SSE).
+  HTTP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(100).default(30_000),
+  // Hard limit for graceful shutdown; must stay below the container stop grace period (10 s).
+  SHUTDOWN_DEADLINE_MS: z.coerce.number().int().min(100).default(8_000),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
+  DB_QUERY_TIMEOUT_MS: z.coerce.number().int().min(100).default(15_000),
+  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(100).default(15_000),
 });
 
 export interface Config {
@@ -61,6 +69,8 @@ export interface Config {
   cookieSecure: boolean;
   loginThrottle: { maxPerUsername: number; maxPerIp: number; windowMinutes: number };
   trustProxy: string | false;
+  httpRequestTimeoutMs: number;
+  shutdownDeadlineMs: number;
   dbPool: PoolOptions;
 }
 
@@ -94,10 +104,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       windowMinutes: e.LOGIN_WINDOW_MINUTES,
     },
     trustProxy: e.TRUST_PROXY === '' ? false : e.TRUST_PROXY,
+    httpRequestTimeoutMs: e.HTTP_REQUEST_TIMEOUT_MS,
+    shutdownDeadlineMs: e.SHUTDOWN_DEADLINE_MS,
     dbPool: {
       max: e.DB_POOL_MAX,
       connectionTimeoutMs: e.DB_CONNECTION_TIMEOUT_MS,
       statementTimeoutMs: e.DB_STATEMENT_TIMEOUT_MS,
+      queryTimeoutMs: e.DB_QUERY_TIMEOUT_MS,
+      idleInTransactionTimeoutMs: e.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS,
     },
   };
 }

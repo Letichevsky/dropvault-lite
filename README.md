@@ -32,8 +32,18 @@ Offer images and game covers are static files in `frontend/public/images`. In pr
 they would live in object storage (S3, R2) behind a CDN; switching is only a matter of
 setting `ASSETS_BASE_URL` to the CDN origin.
 
+## Mock payment provider
+
+`provider/` simulates a payment provider: a signed pay page, then a signed webhook to the
+store with retries. Deliveries in flight live in memory and get a short shutdown deadline;
+a real provider would keep them in a durable queue and resume them after a restart.
+
 ## Tests
 
 ```bash
 docker compose run --rm --build tests
 ```
+
+Runs the backend suite (including the required tests) and then the provider suite. Each
+suite has a hard time limit (`SUITE_TIMEOUT_SECONDS`, default 300), so the command always
+ends with a pass or a fail.

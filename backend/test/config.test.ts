@@ -20,7 +20,13 @@ describe('loadConfig', () => {
   });
 
   it('uses bounded DB pool defaults and reads overrides', () => {
-    expect(loadConfig(base).dbPool).toEqual({ max: 10, connectionTimeoutMs: 5_000, statementTimeoutMs: 10_000 });
+    expect(loadConfig(base).dbPool).toEqual({
+      max: 10,
+      connectionTimeoutMs: 5_000,
+      statementTimeoutMs: 10_000,
+      queryTimeoutMs: 15_000,
+      idleInTransactionTimeoutMs: 15_000,
+    });
     expect(loadConfig({ ...base, DB_POOL_MAX: '25' }).dbPool.max).toBe(25);
     expect(() => loadConfig({ ...base, DB_POOL_MAX: '0' })).toThrow(/DB_POOL_MAX/);
   });

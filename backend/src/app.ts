@@ -41,6 +41,15 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     logger: deps.logger ?? process.env.NODE_ENV !== 'test',
     // Only trusted proxies may set the client IP (used by login rate limiting).
     trustProxy: deps.config.trustProxy,
+    // A request must arrive completely within this time (408 otherwise). Verified in Node 24:
+    // the limit only takes effect when passed to http.createServer (the `http` options), and
+    // Fastify then assigns its own `requestTimeout` (default 0) to the server, so both must
+    // carry the value. Node checks it every connectionsCheckingInterval (30 s by default).
+    requestTimeout: deps.config.httpRequestTimeoutMs,
+    http: {
+      requestTimeout: deps.config.httpRequestTimeoutMs,
+      connectionsCheckingInterval: Math.min(deps.config.httpRequestTimeoutMs, 5_000),
+    },
   });
 
   app.register(cookie);
