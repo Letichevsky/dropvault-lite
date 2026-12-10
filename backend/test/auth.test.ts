@@ -143,3 +143,47 @@ describe('login, sessions and brute-force protection', () => {
     });
   });
 });
+
+describe('client IP behind the trusted proxy (TRUST_PROXY=uniquelocal)', () => {
+  let db: Db;
+
+  beforeAll(async () => {
+    db = await createTestDb(new FakeClock(T0));
+    await createPlayerWithPassword(db, 'alice', 'alice-pass', T0);
+  });
+
+  afterAll(async () => {
+    await db.end();
+  });
+
+  it('uses the address the proxy reports, so different clients get separate IP limits', async () => {
+    const { app } = buildTestApp(db, new FakeClock(T0), { TRUST_PROXY: 'uniquelocal', LOGIN_MAX_FAILURES_PER_IP: '2' });
+    const login = (clientIp: string, username: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        remoteAddress: '172.20.0.5', // the proxy
+        headers: { 'x-forwarded-for': clientIp },
+        payload: { username, password: 'wrong' },
+      });
+    expect((await login('203.0.113.1', 'u1')).statusCode).toBe(401);
+    expect((await login('203.0.113.1', 'u2')).statusCode).toBe(401);
+    expect((await login('203.0.113.1', 'u3')).statusCode).toBe(429); // that client is limited
+    expect((await login('203.0.113.2', 'u4')).statusCode).toBe(401); // another one is not
+  });
+
+  it('without a trusted proxy, a forged X-Forwarded-For is ignored', async () => {
+    const { app } = buildTestApp(db, new FakeClock(T0), { LOGIN_MAX_FAILURES_PER_IP: '2' });
+    const login = (forged: string, username: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        remoteAddress: '198.51.100.7',
+        headers: { 'x-forwarded-for': forged },
+        payload: { username, password: 'wrong' },
+      });
+    expect((await login('1.1.1.1', 'v1')).statusCode).toBe(401);
+    expect((await login('2.2.2.2', 'v2')).statusCode).toBe(401);
+    expect((await login('3.3.3.3', 'v3')).statusCode).toBe(429); // rotating the header does not help
+  });
+});

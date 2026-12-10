@@ -56,6 +56,11 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, PAYMENT_PROVIDER_SECRET: 'short' })).toThrow(/PAYMENT_PROVIDER_SECRET/);
   });
 
+  it('TRUST_PROXY: off by default, addresses or named ranges as given', () => {
+    expect(loadConfig(base).trustProxy).toBe(false);
+    expect(loadConfig({ ...base, TRUST_PROXY: 'uniquelocal' }).trustProxy).toBe('uniquelocal');
+  });
+
   it('requires DATABASE_URL', () => {
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
   });
