@@ -237,6 +237,10 @@ in `DECISIONS.md`).
 - **2026-12-10. Client IP behind nginx:** `TRUST_PROXY=uniquelocal`, safe only with nginx
   overwriting `X-Forwarded-For` and the backend port unpublished. Verified end to end:
   forged headers through nginx all count against the real client address.
+- **2026-12-10. Free stock shown = the newer reading by server time** (live event or list), not
+  always the live one. Each reading keeps its `serverTime`; late, older events are ignored.
+- **2026-12-10. Coins are currency, not a game mark.** Coins appear only on coin packs and on the
+  bundles' bonus badge; a game is marked by its logo or its name.
 
 ## Problems and solutions
 
@@ -393,3 +397,9 @@ in `DECISIONS.md`).
 - **2026-12-10. Test isolation, once more.** Frontend connection tests shared one visibility
   listener set and did not stop their connections; a later test saw earlier connections
   reopen. Every test now stops what it started.
+- **2026-12-10. "The last live value is always freshest" (found by the user's review).** A list
+  re-fetched after an expired hold (not yet swept) already shows more free units, but the card
+  kept an older SSE value until the next event. Readings now carry their server time and the
+  newer one is shown; two mutation checks.
+- **2026-12-10. A coin used as a game icon (user's design review).** The placeholder home page put
+  the game's coin next to its name. Replaced by the game logo.
