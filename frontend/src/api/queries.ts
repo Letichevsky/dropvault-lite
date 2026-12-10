@@ -11,13 +11,14 @@ export const queryKeys = {
   reservation: (id: string) => ['reservation', id] as const,
   payment: (id: string) => ['payment', id] as const,
   purchases: ['purchases'] as const,
+  myReservations: ['myReservations'] as const,
 };
 
 // Logout answers 204 with no body.
 const anyBody = z.unknown();
 
 /** Keys whose data belongs to the logged-in player; dropped when the session changes. */
-const PLAYER_SCOPED = [['reservation'], ['payment'], ['purchases']] as const;
+const PLAYER_SCOPED = [['reservation'], ['payment'], ['purchases'], ['myReservations']] as const;
 
 function forgetPlayerData(qc: QueryClient): void {
   for (const key of PLAYER_SCOPED) qc.removeQueries({ queryKey: key });

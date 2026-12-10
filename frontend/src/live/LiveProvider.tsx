@@ -54,6 +54,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           // loading from before, may have missed changes: re-fetch exactly those.
           const missedSomething = (q: Query) => q.state.fetchStatus === 'fetching' || q.state.dataUpdatedAt <= connectedAt;
           void qc.invalidateQueries({ queryKey: queryKeys.offers, predicate: missedSomething });
+          // Payments may have arrived while the stream was not there.
+          void qc.invalidateQueries({ queryKey: queryKeys.myReservations });
           if (event.type === 'resync') {
             void qc.invalidateQueries({ queryKey: ['payment'] });
             void qc.invalidateQueries({ queryKey: ['reservation'] });
@@ -79,6 +81,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           );
           void qc.invalidateQueries({ queryKey: queryKeys.payment(paymentId) });
           void qc.invalidateQueries({ queryKey: ['reservation'] });
+          // Paid: it leaves my active reservations, and its units count as owned.
+          void qc.invalidateQueries({ queryKey: queryKeys.myReservations });
           if (order) void qc.invalidateQueries({ queryKey: queryKeys.purchases });
           return;
         }

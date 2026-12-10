@@ -36,9 +36,12 @@ export function useOffers(apiQuery: string) {
 }
 
 export function useReserve() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ offerId, quantity }: { offerId: string; quantity: number }) =>
       apiRequest(`/offers/${offerId}/reservations`, reservationCreatedSchema, { method: 'POST', body: { quantity } }),
+    // A new hold, or an answer (already reserved, limit) that says the list is out of date.
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.myReservations }),
   });
 }
 

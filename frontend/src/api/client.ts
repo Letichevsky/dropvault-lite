@@ -14,6 +14,7 @@ export class ApiError extends Error {
     readonly details: {
       retryAfterSeconds?: number;
       reservationId?: string;
+      remaining?: number;
       message?: string;
       issues?: Array<{ field: string; message: string }>;
     } = {},
@@ -74,6 +75,7 @@ export async function apiRequest<S extends z.ZodType>(
     throw new ApiError(res.status, body.success ? body.data.error : `HTTP_${res.status}`, {
       retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
       reservationId: body.success ? body.data.reservationId : undefined,
+      remaining: body.success ? body.data.remaining : undefined,
       message: body.success ? body.data.message : undefined,
       issues: body.success ? body.data.issues : undefined,
     });

@@ -5,6 +5,7 @@ const MESSAGES: Record<string, string> = {
   SOLD_OUT: 'Sold out: someone was faster.',
   NOT_OPEN: 'This drop is not open yet.',
   ALREADY_RESERVED: 'You already hold this drop.',
+  LIMIT_REACHED: 'You can own at most 3 units of one drop.',
   INVALID_QUANTITY: 'Choose 1 to 3 units.',
   OFFER_NOT_FOUND: 'This drop no longer exists.',
   RESERVATION_NOT_FOUND: 'This reservation was not found.',
@@ -17,6 +18,12 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.code === 'LIMIT_REACHED' && err.details.remaining !== undefined) {
+    const left = err.details.remaining;
+    return left > 0
+      ? `You can own at most 3 units of one drop: ${left} more for you.`
+      : 'You already own the most you can of this drop (3 units).';
+  }
   if (err instanceof ApiError) return MESSAGES[err.code] ?? 'Something went wrong. Please try again.';
   return 'Something went wrong. Please try again.';
 }

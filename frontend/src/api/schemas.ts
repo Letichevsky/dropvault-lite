@@ -135,6 +135,28 @@ export const purchaseSchema = z.object({
 export type Purchase = z.infer<typeof purchaseSchema>;
 export const purchasesPageSchema = z.object({ purchases: z.array(purchaseSchema), nextCursor: z.string().nullable() });
 
+/** A reservation of mine that still holds units. */
+export const activeReservationSchema = z.object({
+  id: z.uuid(),
+  offerId: z.uuid(),
+  offerName: z.string(),
+  category: categorySchema,
+  imageUrl: assetUrl.nullable(),
+  gameName: z.string(),
+  quantity: z.number().int().min(1).max(3),
+  amountCents: z.number().int().positive(),
+  coins: z.number().int().positive().nullable(),
+  expiresAt: isoDate,
+});
+export type ActiveReservation = z.infer<typeof activeReservationSchema>;
+export const myReservationsSchema = z.object({
+  reservations: z.array(activeReservationSchema),
+  ownedUnits: z.array(z.object({ offerId: z.uuid(), units: z.number().int().min(1) })),
+  maxUnitsPerOffer: z.number().int().min(1),
+  serverTime: isoDate,
+});
+export type MyReservations = z.infer<typeof myReservationsSchema>;
+
 // ----- admin -----
 
 export const adminImagesSchema = z.object({
@@ -168,6 +190,8 @@ export const errorBodySchema = z.object({
   error: z.string(),
   message: z.string().optional(),
   reservationId: z.uuid().optional(),
+  // LIMIT_REACHED: how many more units of this drop the player may still reserve.
+  remaining: z.number().int().min(0).optional(),
   // Validation errors: which field is wrong and why (e.g. the admin's create form).
   issues: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
 });
