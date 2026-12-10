@@ -1,11 +1,12 @@
 import { buildApp } from './app.js';
+import { purgeExpiredSessions } from './auth/sessions.js';
+import { purgeExpiredThrottle } from './auth/throttle.js';
 import { SystemClock } from './clock.js';
 import { loadConfig } from './config.js';
 import { migrate } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { seedIfEmpty } from './db/seed.js';
-import { purgeExpiredSessions } from './auth/sessions.js';
-import { purgeExpiredThrottle } from './auth/throttle.js';
+import { createGracefulShutdown } from './lifecycle.js';
 import { startPeriodicJob } from './periodic.js';
 import { sweepExpired } from './reservations/service.js';
 
@@ -40,13 +41,18 @@ async function main(): Promise<void> {
     }),
   ];
 
-  const shutdown = async (signal: string): Promise<void> => {
-    app.log.info(`${signal} received, shutting down`);
-    await Promise.all(jobs.map((j) => j.stop()));
-    await app.close();
-    await db.end();
-    process.exit(0);
-  };
+  // Order matters: stop background work, stop HTTP (in-flight requests finish; long-lived
+  // streams end in their preClose hooks), then close the pool nobody uses any more.
+  const shutdown = createGracefulShutdown({
+    deadlineMs: config.shutdownDeadlineMs,
+    log: app.log,
+    exit: (code) => process.exit(code),
+    steps: [
+      { name: 'background jobs', run: async () => void (await Promise.all(jobs.map((j) => j.stop()))) },
+      { name: 'http server', run: () => app.close() },
+      { name: 'database pool', run: () => db.end() },
+    ],
+  });
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
