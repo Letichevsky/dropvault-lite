@@ -18,12 +18,6 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN npm run build
 
-# --- test runner: sources + dev dependencies, never shipped ---
-FROM deps AS test
-COPY . .
-ENV NODE_ENV=test
-CMD ["npm", "test"]
-
 # --- runtime: compiled code + production deps, non-root ---
 FROM node:24-alpine AS runtime
 WORKDIR /app

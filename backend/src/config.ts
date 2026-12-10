@@ -18,6 +18,21 @@ const envSchema = z.object({
     .refine((v) => v === '' || /^https?:\/\/[^\s/?#]+(\/[^\s?#]*[^\s/?#])?$/.test(v), {
       message: 'must be empty or an absolute http(s) URL without a trailing slash',
     }),
+  // Public origin of the store (frontend). Used for the CSRF origin check and as the
+  // provider's return URL after payment.
+  APP_ORIGIN: z.url().default('http://localhost:8080'),
+  // Public URL of the payment provider's pay page, as the browser sees it.
+  PROVIDER_PUBLIC_URL: z.url().default('http://localhost:4000'),
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
+  // Secure cookies need HTTPS. Local Docker runs plain HTTP, so it is off by default;
+  // in production it must be on.
+  COOKIE_SECURE: z.enum(['true', 'false']).default('false'),
+  LOGIN_MAX_FAILURES_PER_USERNAME: z.coerce.number().int().min(1).default(5),
+  LOGIN_MAX_FAILURES_PER_IP: z.coerce.number().int().min(1).default(20),
+  LOGIN_WINDOW_MINUTES: z.coerce.number().int().min(1).default(15),
+  // Fastify trustProxy: which proxies may set X-Forwarded-For (so the real client IP is
+  // used for rate limiting). Empty = trust none. Example: "uniquelocal" behind nginx in Docker.
+  TRUST_PROXY: z.string().default(''),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
@@ -30,6 +45,12 @@ export interface Config {
   reservationTtlMinutes: number;
   sweeperIntervalMs: number;
   assetsBaseUrl: string;
+  appOrigin: string;
+  providerPublicUrl: string;
+  sessionTtlHours: number;
+  cookieSecure: boolean;
+  loginThrottle: { maxPerUsername: number; maxPerIp: number; windowMinutes: number };
+  trustProxy: string | false;
   dbPool: PoolOptions;
 }
 
@@ -50,6 +71,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     reservationTtlMinutes: e.RESERVATION_TTL_MINUTES,
     sweeperIntervalMs: e.SWEEPER_INTERVAL_MS,
     assetsBaseUrl: e.ASSETS_BASE_URL,
+    appOrigin: new URL(e.APP_ORIGIN).origin,
+    providerPublicUrl: e.PROVIDER_PUBLIC_URL.replace(/\/+$/, ''),
+    sessionTtlHours: e.SESSION_TTL_HOURS,
+    cookieSecure: e.COOKIE_SECURE === 'true',
+    loginThrottle: {
+      maxPerUsername: e.LOGIN_MAX_FAILURES_PER_USERNAME,
+      maxPerIp: e.LOGIN_MAX_FAILURES_PER_IP,
+      windowMinutes: e.LOGIN_WINDOW_MINUTES,
+    },
+    trustProxy: e.TRUST_PROXY === '' ? false : e.TRUST_PROXY,
     dbPool: {
       max: e.DB_POOL_MAX,
       connectionTimeoutMs: e.DB_CONNECTION_TIMEOUT_MS,

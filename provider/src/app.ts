@@ -20,7 +20,8 @@ const payQuery = z.object({
   return_url: z.url(),
 });
 const payForm = z.object({
-  outcome: z.enum(['succeeded', 'failed']),
+  // succeeded_twice is a demo tool: a success whose webhook is delivered twice.
+  outcome: z.enum(['succeeded', 'failed', 'succeeded_twice']),
   return_url: z.url(),
 });
 
@@ -87,19 +88,22 @@ export function buildProviderApp(deps: ProviderDeps): FastifyInstance {
       return html(reply, 400, messagePage('Invalid payment', 'This payment request is not valid.'));
     }
     const { outcome, return_url: returnUrl } = form.data;
+    const status = outcome === 'failed' ? 'failed' : 'succeeded';
+    const deliveries = outcome === 'succeeded_twice' ? 2 : 1;
 
     if (succeeded.has(id.data)) {
       return html(reply, 409, messagePage('Already paid', 'This payment has already succeeded.', returnUrl));
     }
-    if (outcome === 'succeeded') succeeded.add(id.data);
+    if (status === 'succeeded') succeeded.add(id.data);
 
-    const event: WebhookEvent = { event_id: `evt_${randomUUID()}`, payment_id: id.data, status: outcome };
-    deps.sendWebhook(event);
-    request.log.info(event, 'payment outcome recorded, webhook queued');
+    // One event; the demo button delivers the very same event (same event_id) twice.
+    const event: WebhookEvent = { event_id: `evt_${randomUUID()}`, payment_id: id.data, status };
+    for (let i = 0; i < deliveries; i++) deps.sendWebhook(event);
+    request.log.info({ ...event, deliveries }, 'payment outcome recorded, webhook queued');
 
     const back = new URL(returnUrl);
     back.searchParams.set('payment_id', id.data);
-    back.searchParams.set('redirect_status', outcome);
+    back.searchParams.set('redirect_status', status);
     return reply.redirect(back.toString(), 303);
   });
 

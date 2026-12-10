@@ -88,3 +88,13 @@ Also think about edge cases with the provider. A payment can stay pending foreve
 And one small thing on the side: make the image base URL configurable through an env variable like ASSETS_BASE_URL, empty by default, and add one line to the README that in production the images would live in object storage like S3 or R2 behind a CDN, and switching is just a matter of changing that variable. Don't add any real storage service.
 As usual: commit as you go, explain the key queries, push the branch and stop before merging.
 ```
+
+## Prompt 9
+
+```text
+Great work. On your decisions: first, combine the tests into one command for the reviewers. Second, yes, add the third button, but clearly label it as a demo tool, something like Pay (deliver webhook twice, demo). Merge feat/checkout-webhook into main and push.
+Next is feat/auth. Login with the two seeded players, sessions, My purchases with the owner check on the server, and HTTP routes for reserve and checkout, including building the pay page URL. Add the HTTP version of the 200 parallel reserves test, like you suggested.
+On login security: brute-force protection, with a limit on attempts per IP and per username. The login error is always the same, "invalid username or password", without saying what exactly is wrong. And think about whether we need CSRF protection for the cookie session, and if we do, do it properly.
+The offer list API with pagination and SSE we'll do as a separate step after this one, don't touch it now.
+As usual: commit as you go, explain the key decisions, push the branch and stop before merging.
+```

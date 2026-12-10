@@ -1,8 +1,14 @@
+import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Clock } from './clock.js';
 import type { Config } from './config.js';
 import type { Db } from './db/pool.js';
+import { registerAuthRoutes } from './http/auth-routes.js';
+import { csrfGuard } from './http/csrf.js';
+import { registerStoreRoutes } from './http/store-routes.js';
 import { registerWebhookRoutes } from './http/webhook-routes.js';
+import { CheckoutError, type CheckoutErrorCode } from './payments/errors.js';
+import { ReservationError, type ReservationErrorCode } from './reservations/errors.js';
 
 export interface AppDeps {
   config: Config;
@@ -12,25 +18,51 @@ export interface AppDeps {
   logger?: FastifyServerOptions['logger'];
 }
 
+// Expected business outcomes -> HTTP status. The code is returned as-is for the client.
+const RESERVATION_STATUS: Record<ReservationErrorCode, number> = {
+  INVALID_QUANTITY: 400,
+  OFFER_NOT_FOUND: 404,
+  NOT_OPEN: 409,
+  SOLD_OUT: 409,
+  ALREADY_RESERVED: 409,
+};
+const CHECKOUT_STATUS: Record<CheckoutErrorCode, number> = {
+  RESERVATION_NOT_FOUND: 404,
+  RESERVATION_EXPIRED: 409,
+  ALREADY_PAID: 409,
+};
+
 /**
  * Builds the Fastify app from explicit dependencies (no globals), so tests can
  * inject a FakeClock and a test database and call routes via app.inject().
  */
 export function buildApp(deps: AppDeps): FastifyInstance {
-  const app = Fastify({ logger: deps.logger ?? process.env.NODE_ENV !== 'test' });
+  const app = Fastify({
+    logger: deps.logger ?? process.env.NODE_ENV !== 'test',
+    // Only trusted proxies may set the client IP (used by login rate limiting).
+    trustProxy: deps.config.trustProxy,
+  });
+
+  app.register(cookie);
+  app.decorateRequest('player', null);
 
   // The API speaks JSON only. Fastify also parses text/plain by default; removing it
   // makes any non-JSON body a clear 415 instead of a confusing validation error.
   app.removeContentTypeParser('text/plain');
 
-  // One error shape for the whole API. Body parsing errors (bad JSON, wrong content type,
-  // too large) keep their 4xx status; anything unexpected is a 500 without internals.
+  app.addHook('onRequest', csrfGuard(deps.config.appOrigin));
+
+  // One error shape for the whole API.
   app.setErrorHandler((err, request, reply) => {
+    if (err instanceof ReservationError) return reply.code(RESERVATION_STATUS[err.code]).send({ error: err.code });
+    if (err instanceof CheckoutError) return reply.code(CHECKOUT_STATUS[err.code]).send({ error: err.code });
     const e = err as { code?: string; statusCode?: number; message?: string };
+    // Body parsing errors (bad JSON, wrong content type, too large) keep their 4xx status.
     if (e.code?.startsWith('FST_ERR_CTP_') && e.statusCode && e.statusCode < 500) {
       request.log.warn({ code: e.code, url: request.url }, 'request rejected: malformed body');
       return reply.code(e.statusCode).send({ error: 'MALFORMED_BODY', message: e.message });
     }
+    // Anything unexpected: 500 without internals.
     request.log.error({ err }, 'unhandled error');
     return reply.code(500).send({ error: 'INTERNAL' });
   });
@@ -41,6 +73,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return { status: 'ok', serverTime: deps.clock.now().toISOString() };
   });
 
+  registerAuthRoutes(app, deps);
+  registerStoreRoutes(app, deps);
   registerWebhookRoutes(app, { db: deps.db, clock: deps.clock });
 
   return app;

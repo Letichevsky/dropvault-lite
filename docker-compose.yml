@@ -26,6 +26,11 @@ services:
       RESERVATION_TTL_MINUTES: "5"
       # Empty: images are served by the frontend. Set to a CDN origin to serve them from there.
       ASSETS_BASE_URL: ""
+      # Browser-facing origins: the store (CSRF check, payment return URL) and the provider.
+      APP_ORIGIN: http://localhost:8080
+      PROVIDER_PUBLIC_URL: http://localhost:4000
+      # Local Docker is plain HTTP; in production this must be "true".
+      COOKIE_SECURE: "false"
     ports:
       - "3000:3000"
     depends_on:
@@ -47,26 +52,18 @@ services:
     depends_on:
       - backend
 
-  # Test runner, started only on demand:
-  #   docker compose run --rm --build backend-test
-  backend-test:
+  # All test suites (backend incl. the required tests, mock provider), on demand:
+  #   docker compose run --rm --build tests
+  tests:
     profiles: ["test"]
     build:
-      context: ./backend
-      target: test
+      context: .
+      dockerfile: tests.Dockerfile
     environment:
       TEST_DATABASE_URL: postgres://dropvault:dropvault@db:5432/dropvault_test
     depends_on:
       db:
         condition: service_healthy
-
-  # Mock provider tests (no database needed):
-  #   docker compose run --rm --build provider-test
-  provider-test:
-    profiles: ["test"]
-    build:
-      context: ./provider
-      target: test
 
 volumes:
   db-data:

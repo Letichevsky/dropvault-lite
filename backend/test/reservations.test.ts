@@ -78,6 +78,15 @@ describe('reserve rules', () => {
     expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 2 });
   });
 
+  it('a player holding the last units is told ALREADY_RESERVED, not SOLD_OUT', async () => {
+    const offerId = await createOffer(db, { stock: 2, opensAt: T0, now: T0 });
+    await reserve(deps(), { offerId, playerId: p(6), quantity: 2 });
+    await expect(reserve(deps(), { offerId, playerId: p(6), quantity: 1 })).rejects.toMatchObject({
+      code: 'ALREADY_RESERVED',
+    });
+    await expect(reserve(deps(), { offerId, playerId: p(7), quantity: 1 })).rejects.toMatchObject({ code: 'SOLD_OUT' });
+  });
+
   it('the sweeper skips an offer that a request is holding, and catches it next pass', async () => {
     const c = new FakeClock(T0);
     const offerId = await createOffer(db, { stock: 5, opensAt: T0, now: T0 });

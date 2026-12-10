@@ -26,6 +26,9 @@ function layout(title: string, body: string): string {
   button { flex: 1; padding: 12px; font-size: 16px; border: 0; border-radius: 8px; cursor: pointer; }
   .ok { background: #1a7f37; color: #fff; }
   .fail { background: #cf222e; color: #fff; }
+  .demo { margin-top: 20px; padding-top: 16px; border-top: 1px dashed #d0d7de; }
+  .demo button { width: 100%; background: #fff; color: #1d2433; border: 1px dashed #8c959f; }
+  .demo p { margin: 6px 0 0; }
   a { color: #0969da; }
 </style>
 </head>
@@ -51,6 +54,10 @@ export function payPage(p: { paymentId: string; amountCents: number; description
   <div class="buttons">
     <button class="ok" type="submit" name="outcome" value="succeeded">Pay (succeed)</button>
     <button class="fail" type="submit" name="outcome" value="failed">Decline (fail)</button>
+  </div>
+  <div class="demo">
+    <button type="submit" name="outcome" value="succeeded_twice">Pay (deliver webhook twice, demo)</button>
+    <p class="muted">Demo tool: succeeds and sends the same webhook event twice, to show that the store creates only one order.</p>
   </div>
 </form>
 <p class="muted">Payment ${escapeHtml(p.paymentId)}</p>`,

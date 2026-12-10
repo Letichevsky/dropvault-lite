@@ -1,0 +1,7 @@
+# Build context for tests.Dockerfile (repo root)
+**/node_modules
+**/dist
+**/coverage
+frontend
+.git
+*.log

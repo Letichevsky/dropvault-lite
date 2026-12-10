@@ -19,6 +19,13 @@ the moment of seeding, so a fresh demo needs a fresh database:
 docker compose down -v
 ```
 
+## Test logins
+
+| Username | Password |
+| --- | --- |
+| `alice` | `alice-pass` |
+| `bob` | `bob-pass` |
+
 ## Images
 
 Offer images and game covers are static files in `frontend/public/images`. In production
@@ -28,11 +35,5 @@ setting `ASSETS_BASE_URL` to the CDN origin.
 ## Tests
 
 ```bash
-docker compose run --rm --build backend-test
-```
-
-Mock payment provider tests:
-
-```bash
-docker compose run --rm --build provider-test
+docker compose run --rm --build tests
 ```
