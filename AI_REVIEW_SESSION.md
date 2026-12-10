@@ -25,7 +25,7 @@ Claude Code are verbatim in `AI_LOG.md` and are referenced here by number.
 
 ### 11:03 — Vlad sends the brief
 
-> Нет, они тестовое задание вообще в PDF прислали, так что выглядит не как скам. А ну посмотри, что за тестовое задание, что тут нужно сделать, что там вообще написано. Переведи мне полностью его на русский, если оно небольшое. Если большое, то тезисно.
+> [omitted] А ну посмотри, что за тестовое задание, что тут нужно сделать, что там вообще написано. Переведи мне полностью его на русский, если оно небольшое. Если большое, то тезисно.
 
 **Claude (chat):** read the 5-page brief and summarised it in Russian: DropVault Lite, a store
 for limited in-game offer drops; Claude Code mandatory; React+TS / Node+TS; 2–4 h; 2-day
@@ -737,3 +737,19 @@ is public, notify the recruiter.
 **Claude (chat):** removed the local ignore and added to the final prompt: commit this file in
 docs/final, link it from the AI-workflow section, and reconcile the "AI_LOG Prompt N" references
 with the real numbering in AI_LOG.md. Final prompt = the last entry of AI_LOG.md.
+
+### 17:20
+
+> Так, смотри, вот что он ответил. Переведи на русский и скажи, что думаешь.
+
+*[Claude Code report: "Live now" shelf filtered with `inStock=true` (test + 3 mutations), feat/store-home merged; docs/final pushed — README run/What was cut/Beyond the brief, DECISIONS AI workflow, REVIEW_LOG.md (10 findings), AI_LOG note (22 prompts verified verbatim), AI_REVIEW_SESSION.md committed unchanged (21 references match), clean-clone check on ports 18080/14000: build 13 s, store up in 3.8 s, full purchase flow and tests 190+22+84 pass, nothing to fix]*
+
+**Claude (chat):** translated; reviewed `main..docs/final` read-only. Docs are accurate and honest overall. Asked for three fixes before merging: (1) DECISIONS says Vlad "reviewed every step" — overstated, he read every report, tested in the browser and decided merges, while line-by-line review was the separate session's; (2) the hang-audit findings came from the review session's audit prompted by Vlad's question — say so; (3) cut one off-topic remark from this file myself (`[omitted]`), like other non-project parts, and added this step; Claude Code to commit the updated file as is, then merge.
+
+### 17:28
+
+> Так, смотри, я провел еще одно независимое ревью другой сессии AI. Посмотри, что он понаходил, что об этом думаешь, и что из этого нужно починить, что не нужно. Как ты считаешь? Короче, скажи свое мнение. Твой промпт, который ты написал, последний, я еще не отправлял.
+
+*[Report of a third Claude session: clean clone of GitHub `main` on separate ports, tests 296/296, live checks (80 parallel reserves → 1 success, foreign reservation 404, unsigned webhook 401, double webhook → 1 order, forged return URL shows decline, admin 403/200); no serious issues. Findings: docs/final not merged into main; pay link lives 60 min vs 5-min reservation; reservation page says "expired" after a late payment that was confirmed; refund_required text always says "sold out" though it can be the per-player limit; late-webhook-after-resale test is in webhook.test.ts; dates follow browser locale; question whether to keep AI_REVIEW_SESSION.md and JOURNAL.md]*
+
+**Claude (chat):** agreed on most. Fix before merging: the two UI texts (a confirmed late payment must not show "expired"; refund_required wording must cover the limit case), fixed English date locale, a DECISIONS paragraph on why the pay link (60 min, configurable) outlives the reservation — late webhooks are unavoidable with real providers, so the store must handle them and the demo relies on it — and point to the late-webhook test in README. Keep JOURNAL.md and AI_REVIEW_SESSION.md: they are the evidence for the AI-workflow claims. Merge is already in the pending prompt; merged both into one prompt.
