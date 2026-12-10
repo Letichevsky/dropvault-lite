@@ -49,8 +49,9 @@ const H = 60;
 const D = 24 * H;
 
 // Deterministic data (no randomness) so every fresh start looks the same.
-// Per game: 5 currency packs, 10 skins, 5 bundles (3 of them with bonus coins). Opening times are relative to the
-// moment of seeding: 20 drops already live, 9 open 2-15 minutes after startup (demo),
+// Per game: 5 currency packs, 10 skins, 5 bundles (3 of them with bonus coins), plus one
+// rare single-unit car in Legends Garage: 41 offers. Opening times are relative to the
+// moment of seeding: 21 drops already live, 9 open 2-15 minutes after startup (demo),
 // the rest over the next days so the date range filter has something to show.
 // Rarer cars and line-ups cost more and have less stock.
 export const SEED_OFFERS: readonly SeedOffer[] = [
@@ -90,6 +91,9 @@ export const SEED_OFFERS: readonly SeedOffer[] = [
   { gameId: 'legends-garage', name: 'Nissan Skyline R34', category: 'skin', priceCents: 2999, stock: 10, opensInMinutes: 2 * H, art: 'nissan-skyline-r34' },
   { gameId: 'legends-garage', name: 'Volkswagen Golf GTI Mk1', category: 'skin', priceCents: 999, stock: 60, opensInMinutes: -20, art: 'volkswagen-golf-gti-mk1' },
   { gameId: 'legends-garage', name: 'Volkswagen Golf GTI Mk2', category: 'skin', priceCents: 899, stock: 70, opensInMinutes: -8 * H, art: 'volkswagen-golf-gti-mk2' },
+  // The rarest car: one unit, already live. Shows "sold out" and a payment that arrives after
+  // a resale (refund_required) in the UI without touching the database (README, Demo tips).
+  { gameId: 'legends-garage', name: 'Porsche 911 901', category: 'skin', priceCents: 4999, stock: 1, opensInMinutes: -2 * H, art: 'porsche-911-901' },
   { gameId: 'legends-garage', name: 'BMW M3 E30', category: 'skin', priceCents: 1999, stock: 18, opensInMinutes: 30, art: 'bmw-m3-e30' },
   { gameId: 'legends-garage', name: 'Porsche 911 Line-up', category: 'bundle', priceCents: 8999, stock: 4, opensInMinutes: 1 * D, art: 'porsche-911-lineup' },
   { gameId: 'legends-garage', name: 'Mercedes-Benz SL Line-up', category: 'bundle', priceCents: 7999, stock: 5, opensInMinutes: 5 * D, art: 'mercedes-benz-sl-lineup' },
