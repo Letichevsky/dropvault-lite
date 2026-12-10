@@ -14,6 +14,11 @@ import { isUuid } from '../validation.js';
  *   payment  {paymentId, status, order}             only to the payment's owner
  *   resync   {serverTime}                           events may have been missed: re-fetch
  *
+ * A stream opened with a session is bound to it: when the session row is deleted (logout,
+ * replaced by a new login, cleanup) the `session_ended` notification closes its streams on
+ * every instance, and a stream never outlives its session's expiry. Anonymous streams carry
+ * no player and only get public events.
+ *
  * Client contract: open the stream first, re-fetch the list when `hello` (or `resync`)
  * arrives, then apply events. That closes the gap between loading the list and connecting.
  * EventSource reconnects on its own; every reconnect gets a fresh `hello`.
@@ -41,10 +46,20 @@ export interface LiveHubOptions {
   coalesceMs: number;
 }
 
+/** Channels the LISTEN connection must subscribe to. */
+export const LIVE_CHANNELS = ['offer_stock', 'payment_status', 'session_ended'] as const;
+
+export interface StreamSession {
+  playerId: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
 interface Connection {
   id: number;
   ip: string;
   playerId: string | null;
+  tokenHash: string | null;
   res: ServerResponse;
   lifetime: NodeJS.Timeout;
 }
@@ -78,11 +93,20 @@ export class LiveHub {
   }
 
   /** Takes over a raw response that already has the SSE headers written. */
-  open(res: ServerResponse, ip: string, playerId: string | null): void {
+  open(res: ServerResponse, ip: string, session: StreamSession | null): void {
     const id = this.nextId++;
-    const lifetime = setTimeout(() => this.close(id), this.opts.maxLifetimeMs);
+    // Never longer than the stream lifetime, and never past the session's own expiry.
+    const sessionLeftMs = session ? session.expiresAt.getTime() - this.opts.clock.now().getTime() : Infinity;
+    const lifetime = setTimeout(() => this.close(id), Math.max(0, Math.min(this.opts.maxLifetimeMs, sessionLeftMs)));
     lifetime.unref();
-    const conn: Connection = { id, ip, playerId, res, lifetime };
+    const conn: Connection = {
+      id,
+      ip,
+      playerId: session?.playerId ?? null,
+      tokenHash: session?.tokenHash ?? null,
+      res,
+      lifetime,
+    };
     this.connections.set(id, conn);
     this.perIp.set(ip, (this.perIp.get(ip) ?? 0) + 1);
     // Whatever ends the response (client gone, lifetime, shutdown) cleans up exactly once.
@@ -101,7 +125,18 @@ export class LiveHub {
       this.flushTimer ??= setTimeout(() => void this.flushStock(), this.opts.coalesceMs);
       return;
     }
-    if (channel === 'payment_status') void this.deliverPayment(payload);
+    if (channel === 'payment_status') {
+      void this.deliverPayment(payload);
+      return;
+    }
+    if (channel === 'session_ended' && /^[0-9a-f]{64}$/.test(payload)) this.closeSession(payload);
+  }
+
+  /** Closes every stream bound to a session that no longer exists. */
+  private closeSession(tokenHash: string): void {
+    for (const conn of [...this.connections.values()]) {
+      if (conn.tokenHash === tokenHash) this.close(conn.id);
+    }
   }
 
   /** The listener reconnected: events may have been lost while it was down. */

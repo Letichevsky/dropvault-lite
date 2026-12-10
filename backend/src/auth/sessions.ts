@@ -40,15 +40,28 @@ export async function createSession(
 
 /** One indexed lookup per authenticated request. Expired sessions do not authenticate. */
 export async function findSessionPlayer(db: Db, clock: Clock, token: string): Promise<SessionPlayer | null> {
-  const { rows } = await db.query<{ id: string; username: string; display_name: string }>(
-    `SELECT p.id, p.username, p.display_name
+  return (await findSession(db, clock, token))?.player ?? null;
+}
+
+export interface ActiveSession {
+  player: SessionPlayer;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
+/** The session behind a token, if it is still valid. Long-lived streams bind to it. */
+export async function findSession(db: Db, clock: Clock, token: string): Promise<ActiveSession | null> {
+  const tokenHash = hashToken(token);
+  const { rows } = await db.query<{ id: string; username: string; display_name: string; expires_at: Date }>(
+    `SELECT p.id, p.username, p.display_name, s.expires_at
        FROM sessions s
        JOIN players p ON p.id = s.player_id
       WHERE s.token_hash = $1 AND s.expires_at > $2`,
-    [hashToken(token), clock.now()],
+    [tokenHash, clock.now()],
   );
   const r = rows[0];
-  return r ? { id: r.id, username: r.username, displayName: r.display_name } : null;
+  if (!r) return null;
+  return { player: { id: r.id, username: r.username, displayName: r.display_name }, tokenHash, expiresAt: r.expires_at };
 }
 
 export async function deleteSession(db: Db, token: string): Promise<void> {

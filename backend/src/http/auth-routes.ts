@@ -40,6 +40,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: { db: Db; clock: 
       return reply.code(401).send(INVALID_CREDENTIALS);
     }
 
+    // A login in a browser that already had a session replaces it: the old session is
+    // deleted, which also closes live streams bound to it (another player may be logging in
+    // on the same device).
+    const previous = request.cookies[SESSION_COOKIE];
+    if (previous) await deleteSession(deps.db, previous);
+
     reply.setCookie(SESSION_COOKIE, result.token, sessionCookieOptions(config, config.sessionTtlHours * 3600));
     return { player: result.player };
   });

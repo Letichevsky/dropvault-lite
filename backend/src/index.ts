@@ -7,6 +7,7 @@ import { migrate } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { seedIfEmpty } from './db/seed.js';
 import { createGracefulShutdown } from './lifecycle.js';
+import { LIVE_CHANNELS } from './live/hub.js';
 import { createPgListener } from './live/listener.js';
 import { startPeriodicJob } from './periodic.js';
 import { sweepExpired } from './reservations/service.js';
@@ -19,7 +20,7 @@ async function main(): Promise<void> {
   const hub = app.live!;
   const listener = createPgListener({
     connectionString: config.databaseUrl,
-    channels: ['offer_stock', 'payment_status'],
+    channels: LIVE_CHANNELS,
     onNotification: (channel, payload) => hub.onNotification(channel, payload),
     onResync: () => hub.onResync(),
     log: app.log,

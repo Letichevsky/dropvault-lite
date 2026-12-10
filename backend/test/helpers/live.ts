@@ -3,6 +3,7 @@ import { buildApp } from '../../src/app.js';
 import type { Clock } from '../../src/clock.js';
 import { loadConfig } from '../../src/config.js';
 import type { Db } from '../../src/db/pool.js';
+import { LIVE_CHANNELS } from '../../src/live/hub.js';
 import { createPgListener, type PgListener } from '../../src/live/listener.js';
 import { testDatabaseUrl } from './db.js';
 import { TEST_PAYMENT_SECRET } from './webhook.js';
@@ -29,7 +30,7 @@ export async function startLiveServer(
   });
   const listener = createPgListener({
     connectionString: testDatabaseUrl(),
-    channels: ['offer_stock', 'payment_status'],
+    channels: LIVE_CHANNELS,
     onNotification: (channel, payload) => app.live!.onNotification(channel, payload),
     onResync: () => app.live!.onResync(),
     log: quietLog,
