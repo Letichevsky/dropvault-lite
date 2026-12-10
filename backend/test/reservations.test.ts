@@ -74,7 +74,9 @@ describe('reserve rules', () => {
     const ok = results.filter((r) => r.status === 'fulfilled');
     const refused = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     expect(ok).toHaveLength(1);
-    for (const r of refused) expect(r.reason).toMatchObject({ code: 'ALREADY_RESERVED' });
+    const winner = (ok[0] as PromiseFulfilledResult<{ id: string }>).value.id;
+    // Every refused request, also those that lost the race at the unique index, gets the id.
+    for (const r of refused) expect(r.reason).toMatchObject({ code: 'ALREADY_RESERVED', reservationId: winner });
     expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 2 });
   });
 

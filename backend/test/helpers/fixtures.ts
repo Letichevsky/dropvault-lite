@@ -7,7 +7,9 @@ export const TEST_GAME_ID = 'test-game';
 
 export async function createGame(db: Db): Promise<void> {
   await db.query(
-    `INSERT INTO games (id, name, cover_url) VALUES ($1, 'Test Game', '/images/games/test-cover.jpg')
+    `INSERT INTO games (id, name, cover_url, logo_url, backdrop_url, coin_url)
+     VALUES ($1, 'Test Game', '/images/games/test-tile.jpg', '/images/games/test-logo.svg',
+             '/images/games/test-backdrop.jpg', '/images/games/test-coin.svg')
      ON CONFLICT (id) DO NOTHING`,
     [TEST_GAME_ID],
   );
@@ -18,8 +20,8 @@ export async function createOffer(
   opts: { stock: number; opensAt: Date; now: Date; name?: string },
 ): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, created_at)
-     VALUES ($1, $2, 'currency_pack', 999, $3, $4, $5) RETURNING id`,
+    `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, coins, created_at)
+     VALUES ($1, $2, 'currency_pack', 999, $3, $4, 100, $5) RETURNING id`,
     [TEST_GAME_ID, opts.name ?? 'Test Offer', opts.opensAt, opts.stock, opts.now],
   );
   return rows[0]!.id;

@@ -29,9 +29,11 @@ describe('offer list API', () => {
   beforeAll(async () => {
     db = await createTestDb(new FakeClock(T0));
     await db.query(`
-      INSERT INTO games (id, name, cover_url) VALUES
-        ('alpha', 'Alpha Game', '/images/games/alpha-cover.jpg'),
-        ('beta', 'Beta Game', '/images/games/beta-cover.jpg')`);
+      INSERT INTO games (id, name, cover_url, logo_url, backdrop_url, coin_url) VALUES
+        ('alpha', 'Alpha Game', '/images/games/alpha-tile.jpg', '/images/games/alpha-logo.svg',
+         '/images/games/alpha-backdrop.jpg', '/images/games/alpha-coin.svg'),
+        ('beta', 'Beta Game', '/images/games/beta-tile.jpg', '/images/games/beta-logo.svg',
+         '/images/games/beta-backdrop.jpg', '/images/games/beta-coin.svg')`);
     [player] = (await createPlayers(db, 1, T0)) as [string];
   });
 
@@ -45,11 +47,16 @@ describe('offer list API', () => {
     await db.end();
   });
 
-  async function offer(name: string, opensAt: Date, opts: { game?: string; category?: string; stock?: number } = {}) {
+  async function offer(
+    name: string,
+    opensAt: Date,
+    opts: { game?: string; category?: string; stock?: number; coins?: number } = {},
+  ) {
     const category = opts.category ?? 'skin';
+    const coins = opts.coins ?? (category === 'currency_pack' ? 100 : null);
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, created_at)
-       VALUES ($1, $2, $3, 500, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, coins, created_at)
+       VALUES ($1, $2, $3, 500, $4, $5, $6, $8, $7) RETURNING id`,
       [
         opts.game ?? 'alpha',
         name,
@@ -58,6 +65,7 @@ describe('offer list API', () => {
         opensAt,
         opts.stock ?? 10,
         T0,
+        coins,
       ],
     );
     return rows[0]!.id;
@@ -233,15 +241,31 @@ describe('offer list API', () => {
       expect(byName).toEqual({ Car: 'https://cdn.example.com/images/offers/alpha/car.jpg', Coins: null });
     });
 
-    it('lists games with covers, cacheable', async () => {
+    it('lists games with all their art through ASSETS_BASE_URL, cacheable', async () => {
       const res = await app.inject({ method: 'GET', url: '/api/games' });
       expect(res.headers['cache-control']).toBe('public, max-age=300');
+      const art = (g: string) => ({
+        coverUrl: `https://cdn.example.com/images/games/${g}-tile.jpg`,
+        logoUrl: `https://cdn.example.com/images/games/${g}-logo.svg`,
+        backdropUrl: `https://cdn.example.com/images/games/${g}-backdrop.jpg`,
+        coinUrl: `https://cdn.example.com/images/games/${g}-coin.svg`,
+      });
       expect(res.json()).toEqual({
         games: [
-          { id: 'alpha', name: 'Alpha Game', coverUrl: 'https://cdn.example.com/images/games/alpha-cover.jpg' },
-          { id: 'beta', name: 'Beta Game', coverUrl: 'https://cdn.example.com/images/games/beta-cover.jpg' },
+          { id: 'alpha', name: 'Alpha Game', ...art('alpha') },
+          { id: 'beta', name: 'Beta Game', ...art('beta') },
         ],
       });
+    });
+
+    it('returns coins: pack amount, bundle bonus, none for a car', async () => {
+      await offer('1200 Pack', min(-1), { category: 'currency_pack', coins: 1200 });
+      await offer('Line-up', min(-1), { category: 'bundle', coins: 500 });
+      await offer('Car', min(-1));
+      const byName = Object.fromEntries(
+        (await list()).body.offers.map((o) => [o.name, (o as unknown as { coins: number | null }).coins]),
+      );
+      expect(byName).toEqual({ '1200 Pack': 1200, 'Line-up': 500, Car: null });
     });
   });
 });
