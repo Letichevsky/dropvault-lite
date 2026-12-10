@@ -38,10 +38,13 @@ export async function login(
   if (!throttle.allowed) return { ok: false, reason: 'throttled', retryAfterSeconds: throttle.retryAfterSeconds };
 
   // 2. Same work whether or not the username exists.
-  const { rows } = await deps.db.query<{ id: string; username: string; display_name: string; password_hash: string }>(
-    'SELECT id, username, display_name, password_hash FROM players WHERE username = $1',
-    [username],
-  );
+  const { rows } = await deps.db.query<{
+    id: string;
+    username: string;
+    display_name: string;
+    role: SessionPlayer['role'];
+    password_hash: string;
+  }>('SELECT id, username, display_name, role, password_hash FROM players WHERE username = $1', [username]);
   const player = rows[0];
   const valid = await verifyPassword(input.password, player?.password_hash ?? (await getDummyHash()));
   if (!player || !valid) return { ok: false, reason: 'invalid_credentials' };
@@ -52,7 +55,7 @@ export async function login(
   const session = await createSession(deps.db, deps.clock, player.id, deps.sessionTtlHours);
   return {
     ok: true,
-    player: { id: player.id, username: player.username, displayName: player.display_name },
+    player: { id: player.id, username: player.username, displayName: player.display_name, role: player.role },
     ...session,
   };
 }

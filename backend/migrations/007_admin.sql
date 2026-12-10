@@ -9,6 +9,9 @@ ALTER TABLE players
 ALTER TABLE offers
   ADD COLUMN created_by uuid REFERENCES players(id);
 
+-- The admin's order list: all orders, newest first, keyset-paginated on (created_at, id).
+CREATE INDEX orders_created_idx ON orders (created_at DESC, id DESC);
+
 -- A new drop must reach players without a reload. The stock trigger fires on UPDATE only, so
 -- an INSERT gets its own notification. Like every NOTIFY it is delivered after commit, to
 -- every backend instance, and dropped if the insert rolls back.

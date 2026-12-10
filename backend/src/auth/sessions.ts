@@ -9,10 +9,14 @@ import type { Db } from '../db/pool.js';
  * be revoked immediately (a signed stateless token could not be).
  */
 
+export type Role = 'player' | 'admin';
+
 export interface SessionPlayer {
   id: string;
   username: string;
   displayName: string;
+  /** Read from the database on every request, so a role change applies immediately. */
+  role: Role;
 }
 
 export function hashToken(token: string): string {
@@ -52,8 +56,8 @@ export interface ActiveSession {
 /** The session behind a token, if it is still valid. Long-lived streams bind to it. */
 export async function findSession(db: Db, clock: Clock, token: string): Promise<ActiveSession | null> {
   const tokenHash = hashToken(token);
-  const { rows } = await db.query<{ id: string; username: string; display_name: string; expires_at: Date }>(
-    `SELECT p.id, p.username, p.display_name, s.expires_at
+  const { rows } = await db.query<{ id: string; username: string; display_name: string; role: Role; expires_at: Date }>(
+    `SELECT p.id, p.username, p.display_name, p.role, s.expires_at
        FROM sessions s
        JOIN players p ON p.id = s.player_id
       WHERE s.token_hash = $1 AND s.expires_at > $2`,
@@ -61,7 +65,11 @@ export async function findSession(db: Db, clock: Clock, token: string): Promise<
   );
   const r = rows[0];
   if (!r) return null;
-  return { player: { id: r.id, username: r.username, displayName: r.display_name }, tokenHash, expiresAt: r.expires_at };
+  return {
+    player: { id: r.id, username: r.username, displayName: r.display_name, role: r.role },
+    tokenHash,
+    expiresAt: r.expires_at,
+  };
 }
 
 export async function deleteSession(db: Db, token: string): Promise<void> {
