@@ -127,6 +127,12 @@ in `DECISIONS.md`).
 - **2026-12-10. Reserve and checkout HTTP routes come with auth** (they need the logged-in
   player). Until then the end-to-end path was smoke-tested in Docker with a reservation
   and intent inserted directly in the database.
+- **2026-12-10. One test command for reviewers:** `docker compose run --rm --build tests`.
+  A root `tests.Dockerfile` installs both packages and runs the backend suite (with the
+  required tests) and then the provider suite, stopping at the first failure; the exit code
+  is passed through. The per-package `test` stages and services were removed.
+- **2026-12-10. Demo button on the pay page:** "Pay (deliver webhook twice, demo)" sends the
+  same event twice, to show webhook idempotency live without curl.
 
 ## Problems and solutions
 

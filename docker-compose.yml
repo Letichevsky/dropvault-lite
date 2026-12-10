@@ -47,26 +47,18 @@ services:
     depends_on:
       - backend
 
-  # Test runner, started only on demand:
-  #   docker compose run --rm --build backend-test
-  backend-test:
+  # All test suites (backend incl. the required tests, mock provider), on demand:
+  #   docker compose run --rm --build tests
+  tests:
     profiles: ["test"]
     build:
-      context: ./backend
-      target: test
+      context: .
+      dockerfile: tests.Dockerfile
     environment:
       TEST_DATABASE_URL: postgres://dropvault:dropvault@db:5432/dropvault_test
     depends_on:
       db:
         condition: service_healthy
-
-  # Mock provider tests (no database needed):
-  #   docker compose run --rm --build provider-test
-  provider-test:
-    profiles: ["test"]
-    build:
-      context: ./provider
-      target: test
 
 volumes:
   db-data:
