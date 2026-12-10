@@ -197,6 +197,46 @@ describe('offer list API', () => {
     });
   });
 
+  describe('did you mean (typo tolerance)', () => {
+    beforeEach(async () => {
+      await offer('Porsche 911 930', min(-5));
+      await offer('Porsche 911 992', min(-90));
+      await offer('Nissan Skyline R34', min(-5), { game: 'beta' });
+      await offer('BMW M3 E46', min(-5));
+    });
+
+    const search = async (query: Record<string, string>) => {
+      const { body } = await list(query);
+      return { names: body.offers.map((o) => o.name), match: (body as unknown as { match: string }).match, next: body.nextCursor };
+    };
+
+    it('an exact substring match is returned as is, without suggestions', async () => {
+      expect(await search({ q: 'porsche' })).toMatchObject({ match: 'exact', names: ['Porsche 911 930', 'Porsche 911 992'] });
+    });
+
+    it('a typo with no exact match returns the closest names, labelled similar, best first', async () => {
+      const r = await search({ q: 'porshe 930' });
+      expect(r.match).toBe('similar');
+      expect(r.names[0]).toBe('Porsche 911 930');
+      expect(r.names).not.toContain('BMW M3 E46');
+      expect(r.next).toBeNull();
+      expect((await search({ q: 'skylin' })).names).toEqual(['Nissan Skyline R34']);
+    });
+
+    it('keeps the other filters in suggestions', async () => {
+      expect((await search({ q: 'skylin', game: 'alpha' })).names).toEqual([]);
+      expect((await search({ q: 'porshe', live: 'true' })).names.sort()).toEqual(['Porsche 911 930', 'Porsche 911 992']);
+    });
+
+    it('unrelated input gets no suggestions', async () => {
+      expect(await search({ q: 'xyzzy' })).toMatchObject({ match: 'similar', names: [] });
+    });
+
+    it('lists without a search are always exact', async () => {
+      expect((await search({})).match).toBe('exact');
+    });
+  });
+
   describe('free stock, status, images, time', () => {
     async function hold(offerId: string, quantity: number, expiresAt: Date) {
       await db.query('UPDATE offers SET reserved = reserved + $2 WHERE id = $1', [offerId, quantity]);
