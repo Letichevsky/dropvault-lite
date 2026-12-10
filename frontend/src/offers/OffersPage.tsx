@@ -53,9 +53,10 @@ export function OffersPage() {
   const searching = useDelayedFlag(filters.q.trim() !== '' && isFetching && !isFetchingNextPage);
 
   const selectedGame = filters.game ? gamesById.get(filters.game) : undefined;
-  // Highlight only what the server matched as a substring (not "did you mean" results), and
-  // only once the shown results belong to the current search.
-  const highlight = match === 'exact' && !isPlaceholderData ? filters.q.trim() : '';
+  // Highlight only once the shown results belong to the current search: the previous results,
+  // kept on screen while new ones load, must not be marked with the new text. ("Did you mean"
+  // results contain no exact occurrence by definition, so nothing is marked there.)
+  const highlight = isPlaceholderData ? '' : filters.q.trim();
 
   return (
     <section aria-labelledby="offers-title" className="flex flex-col gap-6">

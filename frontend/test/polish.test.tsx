@@ -134,6 +134,19 @@ describe('offer list: smooth filter changes (regression for the flash on "Live n
     expect(router.state.location.search).toBe('');
   });
 
+  it('does not mark the previous results with a new search while the new ones load', async () => {
+    mockIntersectionObserver();
+    const slow = deferred<Page>();
+    mockFetch((url) => (url.searchParams.get('q') === 'e46' ? slow.promise : page([makeOffer({ name: 'BMW M3 E46' })])));
+    const { router } = renderApp([{ path: '/offers', element: <OffersPage /> }], { at: '/offers' });
+    await screen.findByText('BMW M3 E46');
+
+    await act(() => router.navigate('/offers?q=e46'));
+    expect(document.querySelector('mark')).toBeNull(); // old results, not yet the answer to "e46"
+    slow.resolve(page([makeOffer({ name: 'BMW M3 E46' })]));
+    expect((await screen.findByText('E46')).tagName).toBe('MARK');
+  });
+
   it('highlights exact matches, and labels "did you mean" results without highlighting', async () => {
     mockIntersectionObserver();
     mockFetch((url) =>
