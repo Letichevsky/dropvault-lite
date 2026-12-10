@@ -91,6 +91,15 @@ export async function reserve(deps: ReservationDeps, input: ReserveInput): Promi
       // Q2. Lazy expiry: return units of this offer's reservations whose window ended.
       await releaseExpired(tx, offerId, now);
 
+      // Q2b. One active reservation per player per offer: answer ALREADY_RESERVED whatever
+      // the stock level. Race-free because every reserve on this offer holds the offer lock;
+      // the partial unique index (Q4) stays as the last line of defense. Uses that index.
+      const existing = await tx.query(
+        `SELECT 1 FROM reservations WHERE offer_id = $1 AND player_id = $2 AND status = 'active'`,
+        [offerId, playerId],
+      );
+      if (existing.rowCount) throw new ReservationError('ALREADY_RESERVED');
+
       // Q3. The conditional UPDATE: take all `quantity` units or none.
       if (!(await takeUnits(tx, offerId, quantity, now))) throw new ReservationError('SOLD_OUT');
 
