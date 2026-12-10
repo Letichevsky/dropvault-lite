@@ -135,7 +135,7 @@ describe('LiveProvider', () => {
     act(() => es.open());
 
     act(() => es.emit('stock', { offerId: OFFER_ID, available: 4, serverTime: T }));
-    expect(liveStock.get(OFFER_ID)).toBe(4);
+    expect(liveStock.get(OFFER_ID)).toEqual({ available: 4, at: Date.parse(T) });
 
     const paymentId = '9a1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f';
     qc.setQueryData(queryKeys.payment(paymentId), { id: paymentId, status: 'pending', reservationId: OFFER_ID, order: null });
@@ -150,7 +150,7 @@ describe('LiveProvider', () => {
     const qc = setup(null);
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     qc.setQueryData([...queryKeys.offers, 'all'], { pages: [] });
-    liveStock.set(OFFER_ID, 1);
+    liveStock.update(OFFER_ID, { available: 1, at: 1 });
 
     act(() => FakeEventSource.latest().emit('hello', { serverTime: T }));
     expect(qc.getQueryState([...queryKeys.offers, 'all'])?.isInvalidated).toBe(true);

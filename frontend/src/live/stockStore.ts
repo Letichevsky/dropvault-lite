@@ -21,8 +21,9 @@ export class KeyedStore<V> {
   }
 
   /** Sets a value; notifies that key's subscribers only if it actually changed. */
-  set(key: string, value: V): void {
-    if (Object.is(this.values.get(key), value)) return;
+  set(key: string, value: V, same: (a: V, b: V) => boolean = Object.is): void {
+    const old = this.values.get(key);
+    if (old !== undefined && same(old, value)) return;
     this.values.set(key, value);
     const subs = this.listeners.get(key);
     if (subs) for (const listener of [...subs]) listener();
@@ -52,12 +53,39 @@ export class KeyedStore<V> {
   }
 }
 
-export const liveStock = new KeyedStore<number>();
+/**
+ * A free-stock value with the server time it describes. Both sources carry one: an SSE stock
+ * event its serverTime, an offer list page its serverTime.
+ */
+export interface StockReading {
+  available: number;
+  at: number;
+}
 
-/** Free stock of one offer: the live value if one arrived, else the value from the list. */
-export function useLiveStock(offerId: string, fromList: number): number {
+class LiveStockStore extends KeyedStore<StockReading> {
+  /** Keeps a reading only if it is not older than the one already stored. */
+  update(offerId: string, reading: StockReading): void {
+    const current = this.get(offerId);
+    if (current && current.at > reading.at) return;
+    this.set(offerId, reading, (a, b) => a.available === b.available && a.at === b.at);
+  }
+}
+
+export const liveStock = new LiveStockStore();
+
+/**
+ * Free stock of one offer: whichever reading is newer by server time, the live one or the one
+ * from the list. A live value is not always fresher: a list re-fetched after a reservation's
+ * window ended (but before the sweeper released it) already counts those units as free, while
+ * the last live event predates that. The snapshot is a plain number, so React re-renders the
+ * card only when the shown value changes.
+ */
+export function useLiveStock(offerId: string, fromList: StockReading): number {
   return useSyncExternalStore(
     (listener) => liveStock.subscribe(offerId, listener),
-    () => liveStock.get(offerId) ?? fromList,
+    () => {
+      const live = liveStock.get(offerId);
+      return live && live.at > fromList.at ? live.available : fromList.available;
+    },
   );
 }

@@ -26,9 +26,10 @@ describe('live stock store', () => {
 
   it('an update re-renders only the card of that offer', () => {
     const renders: Record<string, number> = {};
+    const fromList = { available: 10, at: 1_000 };
     function Stock({ id }: { id: string }) {
       renders[id] = (renders[id] ?? 0) + 1;
-      return <span data-testid={id}>{useLiveStock(id, 10)}</span>;
+      return <span data-testid={id}>{useLiveStock(id, fromList)}</span>;
     }
     render(
       <>
@@ -38,11 +39,41 @@ describe('live stock store', () => {
     );
     expect(renders).toEqual({ [ID_A]: 1, [ID_B]: 1 });
 
-    act(() => liveStock.set(ID_A, 7));
+    act(() => liveStock.update(ID_A, { available: 7, at: 2_000 }));
     expect(screen.getByTestId(ID_A)).toHaveTextContent('7');
     expect(screen.getByTestId(ID_B)).toHaveTextContent('10');
     expect(renders).toEqual({ [ID_A]: 2, [ID_B]: 1 });
     act(() => liveStock.clear());
+  });
+});
+
+describe('which free-stock value is shown (from review)', () => {
+  function Stock({ list }: { list: { available: number; at: number } }) {
+    return <span data-testid="stock">{useLiveStock(ID_A, list)}</span>;
+  }
+  afterEach(() => act(() => liveStock.clear()));
+
+  it('a live event newer than the list wins', () => {
+    const { rerender } = render(<Stock list={{ available: 5, at: 1_000 }} />);
+    act(() => liveStock.update(ID_A, { available: 3, at: 2_000 }));
+    expect(screen.getByTestId('stock')).toHaveTextContent('3');
+    rerender(<Stock list={{ available: 5, at: 1_000 }} />);
+    expect(screen.getByTestId('stock')).toHaveTextContent('3');
+  });
+
+  it('a list re-fetched after the last live event wins (e.g. an expired hold not yet swept)', () => {
+    const { rerender } = render(<Stock list={{ available: 3, at: 1_000 }} />);
+    act(() => liveStock.update(ID_A, { available: 3, at: 2_000 }));
+    // The list is re-fetched later; it already counts the expired reservation's units as free.
+    rerender(<Stock list={{ available: 5, at: 3_000 }} />);
+    expect(screen.getByTestId('stock')).toHaveTextContent('5');
+  });
+
+  it('an older live event never replaces a newer one', () => {
+    render(<Stock list={{ available: 9, at: 0 }} />);
+    act(() => liveStock.update(ID_A, { available: 2, at: 5_000 }));
+    act(() => liveStock.update(ID_A, { available: 7, at: 4_000 })); // arrives late
+    expect(screen.getByTestId('stock')).toHaveTextContent('2');
   });
 });
 

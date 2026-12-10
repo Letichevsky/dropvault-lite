@@ -60,7 +60,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           return;
         }
         case 'stock':
-          liveStock.set(event.data.offerId, event.data.available);
+          liveStock.update(event.data.offerId, {
+            available: event.data.available,
+            at: event.data.serverTime.getTime(),
+          });
           return;
         case 'payment': {
           const { paymentId, status: paymentStatus, order } = event.data;
