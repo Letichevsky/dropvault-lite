@@ -92,6 +92,19 @@ in `DECISIONS.md`).
 - **2026-12-10. Migration `001_init.sql` edited in place** for the image columns: it was never
   merged or deployed, so a second migration would only add noise. From the first merge to
   `main` on, migrations are append-only.
+- **2026-12-10. Reservation core (`feat/reservations`).** Lock order offer → reservations
+  for every write path; reserve = lock, lazy expiry, one `UPDATE ... RETURNING` + `INSERT`
+  statement; CHECK constraints as the last layer. Expiry: lazy under the lock + sweeper with
+  `SKIP LOCKED`; window `[created_at, expires_at)`. Details in `DECISIONS.md` 1 and 2.
+- **2026-12-10. One active reservation per player per offer** (migration 002, partial unique
+  index). Prevents hoarding by stacking reservations, double-click double holds, and
+  side-stepping "no extension" by reserving again before the window ends.
+- **2026-12-10. Required tests run at service level, not over HTTP, in this step.** The reserve
+  endpoint needs the logged-in player, which comes with the auth step; the HTTP route is
+  added there. The duplicate-webhook half of the second required test depends on checkout
+  and the webhook handler, so it is written in `feat/checkout-webhook`.
+- **2026-12-10. Tests are checked by mutation.** For each required test the protection was
+  removed temporarily (stock condition, lazy expiry call) to see the test fail, then restored.
 
 ## Problems and solutions
 
@@ -101,6 +114,10 @@ in `DECISIONS.md`).
 - **2026-12-10. Postgres init scripts run only on a fresh volume.** The test DB init script
   did not exist on the volume created during setup, so `docker compose down -v` was needed
   once. Documented in the commands; a fresh clone is unaffected.
+- **2026-12-10. Hidden deadlock risk in the first expiry design.** Releasing expired
+  reservations with a plain `UPDATE reservations ... WHERE offer_id = ...` from two
+  transactions can lock several reservation rows in different orders and deadlock.
+  Solved by always locking the offer row first, which gives every writer one lock order.
 
 ## AI mistakes caught
 
@@ -121,3 +138,10 @@ in `DECISIONS.md`).
   timeout and `statement_timeout`. While fixing the pool, one more gap surfaced: a
   `pg.Pool` without an `'error'` listener crashes the process when an idle connection
   drops. Added the listener in the same commit.
+- **2026-12-10. Non-isolated tests.** Claude's first expiry and sweeper tests shared offers
+  and reservations between tests and asserted the sweeper's global total. Caught twice:
+  a sweeper test failed with "expected 7 to be 0" (leftovers of earlier tests in the file),
+  and in a mutation run the sweeper test failed although the sweeper path was intact.
+  Fixed: the required expiry test truncates offers and reservations before each test; the
+  rule test checks per-offer counters. A mutation re-run now fails exactly the tests of the
+  broken path.
