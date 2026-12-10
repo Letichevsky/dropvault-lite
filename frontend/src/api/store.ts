@@ -35,6 +35,20 @@ export function useOffers(apiQuery: string) {
   });
 }
 
+export const SHELF_SIZE = 4;
+export const shelfKey = [...queryKeys.offers, 'shelf'] as const;
+
+/**
+ * A short row of offers for the home page ("live", "upcoming"): one small page, under the
+ * offers key, so new-drop events and stream reconnects refresh it like every other list.
+ */
+export function useOfferShelf(apiQuery: string) {
+  return useQuery({
+    queryKey: [...shelfKey, apiQuery],
+    queryFn: ({ signal }) => apiRequest(`/offers?${apiQuery}&limit=${SHELF_SIZE}`, offersPageSchema, { signal }),
+  });
+}
+
 export function useReserve() {
   const qc = useQueryClient();
   return useMutation({
