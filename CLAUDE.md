@@ -60,8 +60,10 @@ invariants and must be covered by tests.
 ## Git
 
 - On a feature branch, commit as you go: small commits while the step is in progress.
-- Never merge into `main` and never `git push` without an explicit instruction from the
-  user. At the end of each step, stop and show the result before merging.
+- Never merge into `main` without an explicit instruction from the user. At the end of
+  each step, stop and show the result before merging.
+- Push feature branches to GitHub (`origin`) as work progresses, and push `main` right
+  after every approved merge. Never force-push.
 - Never commit directly to `main` (the initial docs commit was the only exception).
 - Work on feature branches (`feat/...`, `fix/...`, `chore/...`, `docs/...`, `test/...`).
 - Small, clear commits with conventional-style messages (`feat: ...`, `fix: ...`).

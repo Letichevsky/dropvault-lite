@@ -58,3 +58,15 @@ All good, commit and merge into main. From the next step on, commit as you go, n
 ```text
 About payments.reservation_id being UNIQUE, one payment attempt per reservation. Before we decide, explain the pros and cons of this choice. What are the potential problems, both with keeping it like this and with allowing retries? For example, what happens to the player and the stock after a failed payment, and what happens if two payment attempts for the same reservation both succeed? Don't change any code yet, just explain and give your recommendation. Is this kind of solution used in big projects? Is it an established architectural pattern, or did you just come up with it? Also, add this to the rules in CLAUDE.md right away: in this project we do everything as optimized as possible in terms of speed, hardware load and security, the way we would in a big production project. So check every decision you make for potential problems and threats right away, and make sure it uses hardware resources efficiently. I'll stress it again: no hacks or questionable temporary solutions. We only make architecturally correct, robust solutions from the start. But stay within the brief's scope: production quality, not production scale, no overengineering.
 ```
+
+## Prompt 6
+
+```text
+Yes, let's go with option C. We keep the schema, failed is retryable within the window, and we'll write the transitions in the checkout step. And yes, fix all three problems in this branch, as separate commits.
+After that, also in this branch, let's finish the content. I have ready car images for two games in /Users/VL/Documents/IT/Projects/car-art. Read the README.md and manifest.json there and look at the structure. There are two games, Street Kings and Legends Garage, each with its own backdrop, single cars and lineup images for bundles.
+Let's redo the seed for them, take the game names from there. The main thing is that the source of truth stays the brief, not this folder. There are exactly three categories: currency pack, skin and bundle. A single car is a skin, a lineup is a bundle, and currency packs have no art, we'll draw coin icons for them later. No separate fields for make and model: the brief says search is by name, so just put the make, model and generation in the name, like BMW M3 E46.
+Add an image to the offer and a cover to the game in the schema. Keep about 40 offers across the two games, pick a subset of the cars, we don't need all of them, and keep the opening times, prices and stock with the same logic as now. Copy the images we need into the repo, only from games and covers, not studio or cutout, because the reviewers won't have my folder. Bundles with coins and game logos we'll do later, in the frontend step.
+Also add a line to the README that a fresh demo needs docker compose down -v.
+Commit as you go, and when you're done, stop and show me what changed before merging.
+Also, from now on push main to GitHub after every merge, and push the feature branches too.
+```

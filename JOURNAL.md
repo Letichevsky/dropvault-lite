@@ -60,6 +60,21 @@ in `DECISIONS.md`).
   script. Each DB test file drops and re-migrates the schema; test files run sequentially
   (`fileParallelism: false`) because they share the database. Missing `TEST_DATABASE_URL`
   fails loudly instead of skipping.
+- **2026-12-10. Payments: one payment intent per reservation, retries inside it (Option C).**
+  `UNIQUE(payments.reservation_id)` stays. `failed` is not terminal: it means "last attempt
+  failed, can be paid again" while the reservation window is open; `succeeded` is terminal
+  and a late `failed` after it is ignored. Pattern: Stripe PaymentIntent (one intent per
+  order, idempotency key, many attempts, succeeds at most once). Rejected: one terminal
+  attempt (player stuck, dead stock until expiry) and independent payments per
+  reservation (real double-charge risk, per-attempt state machine). Transitions are
+  implemented in the checkout step.
+- **2026-12-10. Pushing.** Feature branches are pushed as work progresses; `main` is pushed
+  after every approved merge.
+- **2026-12-10. Content: car-themed games from the user's `car-art` folder.** The brief stays
+  the source of truth: exactly three categories (single car = `skin`, lineup = `bundle`,
+  `currency_pack` without art for now). Make/model/generation go into the offer name
+  (search is by name), no separate fields. Offers get an image, games get a cover; only the
+  needed images are copied into the repo.
 
 ## Problems and solutions
 
