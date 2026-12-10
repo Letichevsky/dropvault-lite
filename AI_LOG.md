@@ -189,3 +189,13 @@ And about the stack. Use Tailwind CSS for styling instead of CSS Modules. Use zo
 
 Start feat/frontend-foundation. As usual: commit as you go, tests and mutation checks, push the branch and stop before merging.
 ```
+
+## Prompt 17
+
+```text
+Great work, especially being upfront about TRUST_PROXY and the red test. I've looked at the store in the browser. On the 401 from /api/auth/me — we keep it as is, it's the right semantics. One finding from the review: useLiveStock always prefers the last SSE value over the list's value, but it's not always fresher. For example, a reservation has expired and the sweeper hasn't released it yet: a re-fetched list already shows more free units, while the card keeps the older SSE value until the next event. Keep the server time with each value and show whichever is newer. A test and a mutation check. Then merge feat/frontend-foundation into main and push.
+
+And one note on the look. Coins are currency, not a game's icon. Right now on the home page, under the game tiles, a coin sits next to the name as a round game logo, and it shouldn't. Use the coins only where it's about currency: on coin packs and on the bundles' bonus badge. To mark a game, use its logo or just its name. That also applies to the game badge on offer cards in the next branch. We'll refresh the overall design later, as a separate step.
+
+Next is feat/frontend-store as planned: the game picker, the offer list with filters in the URL, infinite scroll, skeletons, cards with the game badge, coin art and the bonus badge, countdowns, the reservation page, the redirect to the provider and the post-payment page, My purchases, and all the error states. At the end, do a manual walkthrough in the browser of the scenarios from the plan: a drop opens during the demo, a purchase, a duplicate webhook via the demo button, a reservation expiring, and a resold drop ending in refund_required. As usual: commit as you go, tests and mutation checks, push the branch and stop so I can look at the store in the browser.
+```
