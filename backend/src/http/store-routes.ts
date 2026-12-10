@@ -7,10 +7,12 @@ import type { Db } from '../db/pool.js';
 import { startCheckout } from '../payments/checkout.js';
 import { buildPayUrl } from '../payments/pay-url.js';
 import { reserve } from '../reservations/service.js';
+import { findPlayerPayment, findPlayerReservation, listPlayerPurchases } from '../store/queries.js';
 import { currentPlayer, requirePlayer } from './session.js';
 
 /*
- * Player-facing routes. Every one of them:
+ * Player-facing routes (HTTP only: parse, call a service or a query, shape the response).
+ * Writes live in the services, reads in store/queries.ts. Every route:
  *  - requires a session (requirePlayer);
  *  - takes the player id ONLY from the session, never from the URL or body;
  *  - scopes every query by that player id, so another player's reservation, payment or
@@ -63,40 +65,13 @@ export function registerStoreRoutes(app: FastifyInstance, deps: { db: Db; clock:
   app.get<{ Params: { id: string } }>('/api/reservations/:id', auth, async (request, reply) => {
     if (!uuid.safeParse(request.params.id).success) return reply.code(404).send(notFound);
     const now = clock.now();
-    const { rows } = await db.query<{
-      id: string;
-      offer_id: string;
-      offer_name: string;
-      quantity: number;
-      status: 'active' | 'completed' | 'expired';
-      expires_at: Date;
-      payment_id: string | null;
-      payment_status: string | null;
-    }>(
-      `SELECT r.id, r.offer_id, o.name AS offer_name, r.quantity, r.status, r.expires_at,
-              p.id AS payment_id, p.status AS payment_status
-         FROM reservations r
-         JOIN offers o ON o.id = r.offer_id
-         LEFT JOIN payments p ON p.reservation_id = r.id
-        WHERE r.id = $1 AND r.player_id = $2`,
-      [request.params.id, currentPlayer(request).id],
-    );
-    const r = rows[0];
-    if (!r) return reply.code(404).send(notFound);
-    // A window that has ended is reported as expired even before the sweeper runs.
-    const status = r.status === 'active' && r.expires_at.getTime() <= now.getTime() ? 'expired' : r.status;
-    return {
-      reservation: {
-        id: r.id,
-        offerId: r.offer_id,
-        offerName: r.offer_name,
-        quantity: r.quantity,
-        status,
-        expiresAt: r.expires_at,
-        payment: r.payment_id ? { id: r.payment_id, status: r.payment_status } : null,
-      },
-      serverTime: now,
-    };
+    const reservation = await findPlayerReservation(db, {
+      reservationId: request.params.id,
+      playerId: currentPlayer(request).id,
+      now,
+    });
+    if (!reservation) return reply.code(404).send(notFound);
+    return { reservation, serverTime: now };
   });
 
   // Start (or resume) paying for a reservation: returns the provider's pay page URL.
@@ -125,29 +100,9 @@ export function registerStoreRoutes(app: FastifyInstance, deps: { db: Db; clock:
   // itself proves nothing: only this server-side status (set by the webhook) counts.
   app.get<{ Params: { id: string } }>('/api/payments/:id', auth, async (request, reply) => {
     if (!uuid.safeParse(request.params.id).success) return reply.code(404).send(notFound);
-    const { rows } = await db.query<{
-      id: string;
-      status: string;
-      reservation_id: string;
-      order_id: string | null;
-      order_status: string | null;
-    }>(
-      `SELECT p.id, p.status, p.reservation_id, o.id AS order_id, o.status AS order_status
-         FROM payments p
-         LEFT JOIN orders o ON o.payment_id = p.id
-        WHERE p.id = $1 AND p.player_id = $2`,
-      [request.params.id, currentPlayer(request).id],
-    );
-    const p = rows[0];
-    if (!p) return reply.code(404).send(notFound);
-    return {
-      payment: {
-        id: p.id,
-        status: p.status,
-        reservationId: p.reservation_id,
-        order: p.order_id ? { id: p.order_id, status: p.order_status } : null,
-      },
-    };
+    const payment = await findPlayerPayment(db, { paymentId: request.params.id, playerId: currentPlayer(request).id });
+    if (!payment) return reply.code(404).send(notFound);
+    return { payment };
   });
 
   // My purchases: only the current player's orders, newest first, keyset-paginated.
@@ -157,47 +112,11 @@ export function registerStoreRoutes(app: FastifyInstance, deps: { db: Db; clock:
     const cursor = q.data.cursor ? decodeCursor(q.data.cursor) : null;
     if (q.data.cursor && !cursor) return reply.code(400).send({ error: 'INVALID_CURSOR' });
 
-    // Uses orders_player_idx (player_id, created_at DESC). Fetches one extra row to know
-    // whether there is a next page, without a COUNT(*).
-    const { rows } = await db.query<{
-      id: string;
-      offer_id: string;
-      offer_name: string;
-      category: string;
-      image_url: string | null;
-      game_name: string;
-      quantity: number;
-      amount_cents: number;
-      status: string;
-      created_at: Date;
-    }>(
-      `SELECT o.id, o.offer_id, f.name AS offer_name, f.category, f.image_url, g.name AS game_name,
-              o.quantity, o.amount_cents, o.status, o.created_at
-         FROM orders o
-         JOIN offers f ON f.id = o.offer_id
-         JOIN games g ON g.id = f.game_id
-        WHERE o.player_id = $1
-          AND ($2::timestamptz IS NULL OR (o.created_at, o.id) < ($2, $3::uuid))
-        ORDER BY o.created_at DESC, o.id DESC
-        LIMIT $4`,
-      [currentPlayer(request).id, cursor?.createdAt ?? null, cursor?.id ?? null, q.data.limit + 1],
-    );
-    const page = rows.slice(0, q.data.limit);
-    const last = page[page.length - 1];
+    const page = await listPlayerPurchases(db, { playerId: currentPlayer(request).id, limit: q.data.limit, after: cursor });
+    const last = page.purchases[page.purchases.length - 1];
     return {
-      purchases: page.map((r) => ({
-        id: r.id,
-        offerId: r.offer_id,
-        offerName: r.offer_name,
-        category: r.category,
-        imageUrl: assetUrl(config.assetsBaseUrl, r.image_url),
-        gameName: r.game_name,
-        quantity: r.quantity,
-        amountCents: r.amount_cents,
-        status: r.status,
-        purchasedAt: r.created_at,
-      })),
-      nextCursor: rows.length > q.data.limit && last ? encodeCursor(last.created_at, last.id) : null,
+      purchases: page.purchases.map(({ imagePath, ...p }) => ({ ...p, imageUrl: assetUrl(config.assetsBaseUrl, imagePath) })),
+      nextCursor: page.hasMore && last ? encodeCursor(last.purchasedAt, last.id) : null,
     };
   });
 }
