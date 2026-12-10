@@ -107,7 +107,16 @@ export function registerStoreRoutes(app: FastifyInstance, deps: { db: Db; clock:
       amountCents: checkout.amountCents,
       status: checkout.status,
       expiresAt: checkout.expiresAt,
-      payUrl: buildPayUrl(config.providerPublicUrl, config.appOrigin, checkout),
+      payUrl: buildPayUrl(
+        {
+          providerPublicUrl: config.providerPublicUrl,
+          appOrigin: config.appOrigin,
+          secret: config.paymentProviderSecret,
+          linkTtlMinutes: config.payLinkTtlMinutes,
+          now: clock.now(),
+        },
+        checkout,
+      ),
       serverTime: clock.now(),
     };
   });
