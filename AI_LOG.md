@@ -5,7 +5,7 @@ Every prompt given to Claude Code, word for word and in order.
 > **About the language.** Vlad wrote these prompts in Russian. A separate Claude session
 > translated them into English (see [AI_REVIEW_SESSION.md](AI_REVIEW_SESSION.md)); the texts
 > below are exactly what Claude Code received. Checked at the end against the session
-> transcript: 22 prompts, verbatim, in order.
+> transcript: 22 prompts (0-21), verbatim, in order; later prompts are added the same way.
 
 ---
 
@@ -254,4 +254,22 @@ AI_LOG.md: add a note at the top that the prompts were written by me in Russian 
 At the repo root there's AI_REVIEW_SESSION.md — an excerpt from that second Claude session: my messages in Russian, its replies and reviews. Commit it in this branch as is, don't rewrite its content. Just check its "AI_LOG Prompt N" references against the real numbering in AI_LOG.md and fix the numbers if they don't match. Link to this file from the AI workflow section in DECISIONS.md and from REVIEW_LOG.md.
 At the end, verify it like a reviewer: clone the repo into a temporary folder, bring it up from scratch following the README, and run the tests with the one command. Don't touch my working database and don't disturb the running stack. Time the startup. If anything doesn't work from a clean clone, fix it.
 As usual: commit as you go, push the branch and stop before merging.
+```
+
+## Prompt 22
+
+```text
+Great, very careful work, especially dropping the mutation figure you couldn't back up and checking the clean clone on separate ports. Keep CI and end-to-end tests in "What was cut". I ran one more independent review in a separate session; nothing serious, but there are a few fixes. Do everything in docs/final, no new features, fixes only.
+
+First, honesty in DECISIONS, the AI workflow section. It says I "reviewed every step", that's an overstatement. Write it the way it was: I read every one of your reports, tested the store in the browser myself, asked questions and decided every merge, while the line-by-line code review was done by the separate Claude session. And the hang findings: the question was mine, but the audit itself was done by that same review session, so say that.
+
+Second, two UI texts that say something untrue. If a payment arrives after the reservation expired but the unit was still free and the order got confirmed, the reservation page still says the reservation expired and the units went back. It should show that the purchase is confirmed. And the refund_required text always says the item sold out, but the same state also happens when a late payment would exceed the per-player limit. The text should fit both cases or tell them apart. Tests for both.
+
+Third, dates in My purchases follow the browser's language; the reviewer saw "10 дек. 2026 г.". The UI is English, so pin an English locale for dates and times everywhere.
+
+Fourth, the pay link lives 60 minutes while the reservation lives 5. We keep that, but DECISIONS doesn't mention it. Add a short paragraph: why the link outlives the reservation, that with a real provider a late webhook is unavoidable, so the store must handle it — take the unit if it's free, otherwise refund_required. Mention that the window is configurable via PAY_LINK_TTL_MINUTES. And in the README, next to the required tests, add a line saying where the "successful webhook after expiry and resale" test is — backend/test/webhook.test.ts.
+
+Fifth, I updated AI_REVIEW_SESSION.md in the working folder: removed one off-topic remark and added the latest steps. Commit it as is, don't rewrite it.
+
+Then run all the tests, merge docs/final into main and push. At the end, check that origin/main on GitHub contains all the docs/final commits and that git status is clean.
 ```
