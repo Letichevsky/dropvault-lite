@@ -14,7 +14,7 @@ describe('schema constraints (second line of defense)', () => {
 
   beforeAll(async () => {
     db = await createTestDb(clock);
-    await db.query(`INSERT INTO games (id, name) VALUES ('g', 'Game')`);
+    await db.query(`INSERT INTO games (id, name, cover_url) VALUES ('g', 'Game', '/images/games/g-cover.jpg')`);
     const p = await db.query<{ id: string }>(
       `INSERT INTO players (username, display_name, password_hash, created_at)
        VALUES ('p', 'P', 'x', $1) RETURNING id`,
@@ -26,8 +26,8 @@ describe('schema constraints (second line of defense)', () => {
   beforeEach(async () => {
     await db.query('TRUNCATE orders, webhook_events, payments, reservations, offers CASCADE');
     const o = await db.query<{ id: string }>(
-      `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, created_at)
-       VALUES ('g', 'Offer', 'skin', 100, $1, 10, $1) RETURNING id`,
+      `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, created_at)
+       VALUES ('g', 'Offer', 'skin', 100, '/images/offers/g/car.jpg', $1, 10, $1) RETURNING id`,
       [T0],
     );
     offerId = o.rows[0]!.id;
@@ -62,6 +62,37 @@ describe('schema constraints (second line of defense)', () => {
     await expect(db.query('UPDATE offers SET stock = 5 WHERE id = $1', [offerId])).rejects.toThrow(
       /offers_no_oversell/,
     );
+  });
+
+  it('requires art for skins and bundles, but not for currency packs', async () => {
+    const insert = (category: string, imageUrl: string | null) =>
+      db.query(
+        `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, created_at)
+         VALUES ('g', 'X', $1, 100, $2, $3, 1, $3)`,
+        [category, imageUrl, T0],
+      );
+    await expect(insert('skin', null)).rejects.toThrow(/offers_art_required/);
+    await expect(insert('bundle', null)).rejects.toThrow(/offers_art_required/);
+    await expect(insert('currency_pack', null)).resolves.toBeDefined();
+  });
+
+  it('accepts only same-origin static image paths', async () => {
+    const insert = (imageUrl: string) =>
+      db.query(
+        `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, created_at)
+         VALUES ('g', 'X', 'skin', 100, $1, $2, 1, $2)`,
+        [imageUrl, T0],
+      );
+    for (const bad of [
+      'javascript:alert(1)',
+      'https://evil.example/x.jpg',
+      '//evil.example/x.jpg',
+      '/images/../secret.jpg',
+      '/images/x.svg',
+    ]) {
+      await expect(insert(bad)).rejects.toThrow(/check/);
+    }
+    await expect(insert('/images/offers/g/ok-car_1.webp')).resolves.toBeDefined();
   });
 
   it('rejects a reservation quantity outside 1-3', async () => {

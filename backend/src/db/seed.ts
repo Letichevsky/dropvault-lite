@@ -5,10 +5,14 @@ import type { Db } from './pool.js';
 
 type Category = 'currency_pack' | 'skin' | 'bundle';
 
+// Game names and art come from the user's car-art set (manifest.json); only the images
+// used here are copied into frontend/public/images and served as static files.
 export const SEED_GAMES = [
-  { id: 'starfall-legends', name: 'Starfall Legends' },
-  { id: 'mythic-raiders', name: 'Mythic Raiders' },
+  { id: 'street-kings', name: 'Street Kings', coverUrl: '/images/games/street-kings-cover.jpg' },
+  { id: 'legends-garage', name: 'Legends Garage', coverUrl: '/images/games/legends-garage-cover.jpg' },
 ] as const;
+
+type GameId = (typeof SEED_GAMES)[number]['id'];
 
 /** Test logins, documented in the README. */
 export const SEED_PLAYERS = [
@@ -17,66 +21,75 @@ export const SEED_PLAYERS = [
 ] as const;
 
 interface SeedOffer {
-  gameId: (typeof SEED_GAMES)[number]['id'];
+  gameId: GameId;
+  /** Make, model and generation live in the name: search is by name (brief 2.1). */
   name: string;
   category: Category;
   priceCents: number;
   stock: number;
   /** Opening time relative to seed time, in minutes. Negative = already open. */
   opensInMinutes: number;
+  /** car-art id: single car = skin, line-up = bundle. Currency packs have no art. */
+  art?: string;
 }
 
 const H = 60;
 const D = 24 * H;
 
 // Deterministic data (no randomness) so every fresh start looks the same.
-// Opening times are relative to the moment of seeding: some drops are already live,
-// several open 2-15 minutes after startup (demo), the rest are spread over the week
-// so the date range filter has something to show.
+// Per game: 5 currency packs, 10 skins, 5 bundles. Opening times are relative to the
+// moment of seeding: 20 drops already live, 9 open 2-15 minutes after startup (demo),
+// the rest over the next days so the date range filter has something to show.
+// Rarer cars and line-ups cost more and have less stock.
 export const SEED_OFFERS: readonly SeedOffer[] = [
-  // Starfall Legends
-  { gameId: 'starfall-legends', name: 'Stardust Pouch', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -3 * D },
-  { gameId: 'starfall-legends', name: 'Stardust Chest', category: 'currency_pack', priceCents: 499, stock: 300, opensInMinutes: -1 * D },
-  { gameId: 'starfall-legends', name: 'Stardust Vault', category: 'currency_pack', priceCents: 999, stock: 150, opensInMinutes: -6 * H },
-  { gameId: 'starfall-legends', name: 'Nebula Hoard', category: 'currency_pack', priceCents: 1999, stock: 60, opensInMinutes: 3 },
-  { gameId: 'starfall-legends', name: 'Starlight Coins x100', category: 'currency_pack', priceCents: 99, stock: 1000, opensInMinutes: -10 },
-  { gameId: 'starfall-legends', name: 'Starlight Coins x1200', category: 'currency_pack', priceCents: 999, stock: 200, opensInMinutes: 10 },
-  { gameId: 'starfall-legends', name: 'Gravity Gem Pack', category: 'currency_pack', priceCents: 2999, stock: 20, opensInMinutes: 15 },
-  { gameId: 'starfall-legends', name: 'Comet Rider Skin', category: 'skin', priceCents: 799, stock: 40, opensInMinutes: -2 * H },
-  { gameId: 'starfall-legends', name: 'Void Walker Skin', category: 'skin', priceCents: 1299, stock: 20, opensInMinutes: -30 },
-  { gameId: 'starfall-legends', name: 'Solar Knight Skin', category: 'skin', priceCents: 1499, stock: 25, opensInMinutes: 5 },
-  { gameId: 'starfall-legends', name: 'Aurora Wings Skin', category: 'skin', priceCents: 999, stock: 15, opensInMinutes: 1 * H },
-  { gameId: 'starfall-legends', name: 'Eclipse Armor Skin', category: 'skin', priceCents: 2499, stock: 10, opensInMinutes: 1 * D },
-  { gameId: 'starfall-legends', name: 'Meteor Trail Skin', category: 'skin', priceCents: 599, stock: 50, opensInMinutes: -12 * H },
-  { gameId: 'starfall-legends', name: 'Quasar Blade Skin', category: 'skin', priceCents: 1799, stock: 8, opensInMinutes: 3 * H },
-  { gameId: 'starfall-legends', name: 'Pilot Starter Bundle', category: 'bundle', priceCents: 999, stock: 100, opensInMinutes: -2 * D },
-  { gameId: 'starfall-legends', name: 'Galaxy Explorer Bundle', category: 'bundle', priceCents: 2999, stock: 30, opensInMinutes: -1 * H },
-  { gameId: 'starfall-legends', name: 'Supernova Bundle', category: 'bundle', priceCents: 4999, stock: 12, opensInMinutes: 2 },
-  { gameId: 'starfall-legends', name: 'Black Hole Bundle', category: 'bundle', priceCents: 7999, stock: 5, opensInMinutes: 2 * D },
-  { gameId: 'starfall-legends', name: 'Cosmic Weekend Bundle', category: 'bundle', priceCents: 1999, stock: 40, opensInMinutes: 3 * D },
-  { gameId: 'starfall-legends', name: 'Orbit Pass Bundle', category: 'bundle', priceCents: 1499, stock: 75, opensInMinutes: -4 * H },
-  // Mythic Raiders
-  { gameId: 'mythic-raiders', name: 'Gold Coin Sack', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -4 * D },
-  { gameId: 'mythic-raiders', name: 'Gold Coin Chest', category: 'currency_pack', priceCents: 599, stock: 250, opensInMinutes: -1 * D },
-  { gameId: 'mythic-raiders', name: 'Dragon Hoard', category: 'currency_pack', priceCents: 2499, stock: 30, opensInMinutes: 4 },
-  { gameId: 'mythic-raiders', name: 'Ruby Shard Pack', category: 'currency_pack', priceCents: 899, stock: 120, opensInMinutes: -3 * H },
-  { gameId: 'mythic-raiders', name: 'Ruby Crown Pack', category: 'currency_pack', priceCents: 3999, stock: 15, opensInMinutes: 6 * H },
-  { gameId: 'mythic-raiders', name: 'Rune Stone x50', category: 'currency_pack', priceCents: 299, stock: 400, opensInMinutes: -20 },
-  { gameId: 'mythic-raiders', name: 'Shadow Ranger Skin', category: 'skin', priceCents: 1199, stock: 35, opensInMinutes: -90 },
-  { gameId: 'mythic-raiders', name: 'Frost Mage Skin', category: 'skin', priceCents: 1399, stock: 20, opensInMinutes: 8 },
-  { gameId: 'mythic-raiders', name: 'Ember Paladin Skin', category: 'skin', priceCents: 1599, stock: 18, opensInMinutes: -5 },
-  { gameId: 'mythic-raiders', name: 'Storm Valkyrie Skin', category: 'skin', priceCents: 1999, stock: 12, opensInMinutes: 2 * H },
-  { gameId: 'mythic-raiders', name: 'Bone King Skin', category: 'skin', priceCents: 2999, stock: 6, opensInMinutes: 4 * D },
-  { gameId: 'mythic-raiders', name: 'Forest Warden Skin', category: 'skin', priceCents: 699, stock: 60, opensInMinutes: -2 * D },
-  { gameId: 'mythic-raiders', name: 'Abyss Hunter Skin', category: 'skin', priceCents: 2199, stock: 10, opensInMinutes: 12 },
-  { gameId: 'mythic-raiders', name: 'Raider Starter Bundle', category: 'bundle', priceCents: 799, stock: 150, opensInMinutes: -5 * D },
-  { gameId: 'mythic-raiders', name: 'Dungeon Delver Bundle', category: 'bundle', priceCents: 1999, stock: 45, opensInMinutes: -8 * H },
-  { gameId: 'mythic-raiders', name: 'Legendary Loot Bundle', category: 'bundle', priceCents: 5999, stock: 10, opensInMinutes: 6 },
-  { gameId: 'mythic-raiders', name: 'Warlord Bundle', category: 'bundle', priceCents: 8999, stock: 4, opensInMinutes: 1 * D },
-  { gameId: 'mythic-raiders', name: 'Festival Feast Bundle', category: 'bundle', priceCents: 2499, stock: 50, opensInMinutes: 5 * D },
-  { gameId: 'mythic-raiders', name: 'Guild Banner Bundle', category: 'bundle', priceCents: 1299, stock: 80, opensInMinutes: -45 },
-  { gameId: 'mythic-raiders', name: 'Treasure Map Bundle', category: 'bundle', priceCents: 3499, stock: 20, opensInMinutes: 30 },
+  // Street Kings: modern BMW line-up
+  { gameId: 'street-kings', name: '500 Nitro Coins', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -3 * D },
+  { gameId: 'street-kings', name: '1200 Nitro Coins', category: 'currency_pack', priceCents: 499, stock: 300, opensInMinutes: -1 * D },
+  { gameId: 'street-kings', name: '2500 Nitro Coins', category: 'currency_pack', priceCents: 999, stock: 150, opensInMinutes: -6 * H },
+  { gameId: 'street-kings', name: '6500 Nitro Coins', category: 'currency_pack', priceCents: 1999, stock: 60, opensInMinutes: 3 },
+  { gameId: 'street-kings', name: '14000 Nitro Coins', category: 'currency_pack', priceCents: 3999, stock: 20, opensInMinutes: 15 },
+  { gameId: 'street-kings', name: 'BMW M3 E46', category: 'skin', priceCents: 1499, stock: 25, opensInMinutes: -30, art: 'bmw-m3-e46' },
+  { gameId: 'street-kings', name: 'BMW M5 E39', category: 'skin', priceCents: 1799, stock: 20, opensInMinutes: 5, art: 'bmw-m5-e39' },
+  { gameId: 'street-kings', name: 'BMW M4 F82', category: 'skin', priceCents: 1299, stock: 40, opensInMinutes: -2 * H, art: 'bmw-m4-f82' },
+  { gameId: 'street-kings', name: 'BMW M2 G87', category: 'skin', priceCents: 1199, stock: 50, opensInMinutes: -12 * H, art: 'bmw-m2-g87' },
+  { gameId: 'street-kings', name: 'BMW 3 Series E30', category: 'skin', priceCents: 999, stock: 60, opensInMinutes: -1 * H, art: 'bmw-3-series-e30' },
+  { gameId: 'street-kings', name: 'BMW 7 Series G70', category: 'skin', priceCents: 2499, stock: 10, opensInMinutes: 1 * D, art: 'bmw-7-series-g70' },
+  { gameId: 'street-kings', name: 'BMW X5 G05', category: 'skin', priceCents: 1499, stock: 30, opensInMinutes: 1 * H, art: 'bmw-x5-g05' },
+  { gameId: 'street-kings', name: 'BMW i7', category: 'skin', priceCents: 1999, stock: 15, opensInMinutes: 3 * H, art: 'bmw-i7' },
+  { gameId: 'street-kings', name: 'BMW Z8 E52', category: 'skin', priceCents: 2999, stock: 8, opensInMinutes: 10, art: 'bmw-z8-e52' },
+  { gameId: 'street-kings', name: 'BMW 8 Series E31', category: 'skin', priceCents: 2299, stock: 12, opensInMinutes: -10, art: 'bmw-8-series-e31' },
+  { gameId: 'street-kings', name: 'BMW 3 Series Line-up', category: 'bundle', priceCents: 4999, stock: 12, opensInMinutes: 2, art: 'bmw-3-series-lineup' },
+  { gameId: 'street-kings', name: 'BMW 5 Series Line-up', category: 'bundle', priceCents: 4999, stock: 15, opensInMinutes: -2 * D, art: 'bmw-5-series-lineup' },
+  { gameId: 'street-kings', name: 'BMW 7 Series Line-up', category: 'bundle', priceCents: 6999, stock: 6, opensInMinutes: 2 * D, art: 'bmw-7-series-lineup' },
+  { gameId: 'street-kings', name: 'BMW X5 Line-up', category: 'bundle', priceCents: 4499, stock: 20, opensInMinutes: -4 * H, art: 'bmw-x5-lineup' },
+  { gameId: 'street-kings', name: 'BMW M2 Line-up', category: 'bundle', priceCents: 3999, stock: 30, opensInMinutes: 3 * D, art: 'bmw-m2-lineup' },
+  // Legends Garage: collectible icons
+  { gameId: 'legends-garage', name: '500 Garage Credits', category: 'currency_pack', priceCents: 199, stock: 500, opensInMinutes: -4 * D },
+  { gameId: 'legends-garage', name: '1200 Garage Credits', category: 'currency_pack', priceCents: 499, stock: 250, opensInMinutes: -1 * D },
+  { gameId: 'legends-garage', name: '2500 Garage Credits', category: 'currency_pack', priceCents: 999, stock: 120, opensInMinutes: -3 * H },
+  { gameId: 'legends-garage', name: '6500 Garage Credits', category: 'currency_pack', priceCents: 1999, stock: 40, opensInMinutes: 4 },
+  { gameId: 'legends-garage', name: '14000 Garage Credits', category: 'currency_pack', priceCents: 3999, stock: 15, opensInMinutes: 6 * H },
+  { gameId: 'legends-garage', name: 'Porsche 911 930', category: 'skin', priceCents: 2499, stock: 12, opensInMinutes: -90, art: 'porsche-911-930' },
+  { gameId: 'legends-garage', name: 'Porsche 911 993', category: 'skin', priceCents: 2299, stock: 15, opensInMinutes: 8, art: 'porsche-911-993' },
+  { gameId: 'legends-garage', name: 'Porsche 911 992', category: 'skin', priceCents: 1999, stock: 25, opensInMinutes: -5, art: 'porsche-911-992' },
+  { gameId: 'legends-garage', name: 'Mercedes-Benz SL W198', category: 'skin', priceCents: 3499, stock: 6, opensInMinutes: 4 * D, art: 'mercedes-benz-sl-w198' },
+  { gameId: 'legends-garage', name: 'Mercedes-Benz SL R107', category: 'skin', priceCents: 1599, stock: 30, opensInMinutes: -2 * D, art: 'mercedes-benz-sl-r107' },
+  { gameId: 'legends-garage', name: 'Nissan Skyline R32', category: 'skin', priceCents: 1799, stock: 20, opensInMinutes: 12, art: 'nissan-skyline-r32' },
+  { gameId: 'legends-garage', name: 'Nissan Skyline R34', category: 'skin', priceCents: 2999, stock: 10, opensInMinutes: 2 * H, art: 'nissan-skyline-r34' },
+  { gameId: 'legends-garage', name: 'Volkswagen Golf GTI Mk1', category: 'skin', priceCents: 999, stock: 60, opensInMinutes: -20, art: 'volkswagen-golf-gti-mk1' },
+  { gameId: 'legends-garage', name: 'Volkswagen Golf GTI Mk2', category: 'skin', priceCents: 899, stock: 70, opensInMinutes: -8 * H, art: 'volkswagen-golf-gti-mk2' },
+  { gameId: 'legends-garage', name: 'BMW M3 E30', category: 'skin', priceCents: 1999, stock: 18, opensInMinutes: 30, art: 'bmw-m3-e30' },
+  { gameId: 'legends-garage', name: 'Porsche 911 Line-up', category: 'bundle', priceCents: 8999, stock: 4, opensInMinutes: 1 * D, art: 'porsche-911-lineup' },
+  { gameId: 'legends-garage', name: 'Mercedes-Benz SL Line-up', category: 'bundle', priceCents: 7999, stock: 5, opensInMinutes: 5 * D, art: 'mercedes-benz-sl-lineup' },
+  { gameId: 'legends-garage', name: 'Nissan Skyline Line-up', category: 'bundle', priceCents: 5999, stock: 10, opensInMinutes: 6, art: 'nissan-skyline-lineup' },
+  { gameId: 'legends-garage', name: 'Volkswagen Golf GTI Line-up', category: 'bundle', priceCents: 3999, stock: 40, opensInMinutes: -5 * D, art: 'volkswagen-golf-gti-lineup' },
+  { gameId: 'legends-garage', name: 'BMW M3 Line-up', category: 'bundle', priceCents: 5999, stock: 20, opensInMinutes: -45, art: 'bmw-m3-lineup' },
 ];
+
+/** Root-relative URL of an offer's art, or null for currency packs. */
+export function offerImageUrl(o: SeedOffer): string | null {
+  return o.art ? `/images/offers/${o.gameId}/${o.art}.jpg` : null;
+}
 
 /**
  * Seeds games, players and offers if the database is empty. Returns true if it seeded.
@@ -106,9 +119,9 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
     }
 
     await client.query(
-      `INSERT INTO games (id, name)
-       SELECT * FROM unnest($1::text[], $2::text[])`,
-      [SEED_GAMES.map((g) => g.id), SEED_GAMES.map((g) => g.name)],
+      `INSERT INTO games (id, name, cover_url)
+       SELECT * FROM unnest($1::text[], $2::text[], $3::text[])`,
+      [SEED_GAMES.map((g) => g.id), SEED_GAMES.map((g) => g.name), SEED_GAMES.map((g) => g.coverUrl)],
     );
     await client.query(
       `INSERT INTO players (username, display_name, password_hash, created_at)
@@ -116,15 +129,16 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
       [players.map((p) => p.username), players.map((p) => p.displayName), players.map((p) => p.passwordHash), now],
     );
     await client.query(
-      `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, created_at)
-       SELECT g, n, c, p, o, s, $7
-       FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::timestamptz[], $6::int[])
-         AS t(g, n, c, p, o, s)`,
+      `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, created_at)
+       SELECT g, n, c, p, i, o, s, $8
+       FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::text[], $6::timestamptz[], $7::int[])
+         AS t(g, n, c, p, i, o, s)`,
       [
         SEED_OFFERS.map((o) => o.gameId),
         SEED_OFFERS.map((o) => o.name),
         SEED_OFFERS.map((o) => o.category),
         SEED_OFFERS.map((o) => o.priceCents),
+        SEED_OFFERS.map(offerImageUrl),
         SEED_OFFERS.map((o) => new Date(now.getTime() + o.opensInMinutes * 60_000)),
         SEED_OFFERS.map((o) => o.stock),
         now,

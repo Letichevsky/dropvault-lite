@@ -46,6 +46,16 @@ describe('seed', () => {
     expect(Number(rows[0]!.soon)).toBeGreaterThan(0);
   });
 
+  it('gives every skin and bundle an image, currency packs none, and every game a cover', async () => {
+    const offers = await db.query<{ category: string; image_url: string | null }>('SELECT category, image_url FROM offers');
+    for (const o of offers.rows) {
+      if (o.category === 'currency_pack') expect(o.image_url).toBeNull();
+      else expect(o.image_url).toMatch(/^\/images\/offers\/[a-z-]+\/[a-z0-9-]+\.jpg$/);
+    }
+    const games = await db.query<{ cover_url: string }>('SELECT cover_url FROM games');
+    for (const g of games.rows) expect(g.cover_url).toMatch(/^\/images\/games\/[a-z-]+-cover\.jpg$/);
+  });
+
   it('starts every offer with nothing reserved or sold', async () => {
     const { rows } = await db.query<{ count: string }>('SELECT count(*) FROM offers WHERE reserved <> 0 OR sold <> 0');
     expect(Number(rows[0]!.count)).toBe(0);
