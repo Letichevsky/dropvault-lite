@@ -93,6 +93,8 @@ export const reservationViewSchema = z.object({
     status: reservationStatus,
     expiresAt: isoDate,
     payment: z.object({ id: z.uuid(), status: paymentStatus }).nullable(),
+    // The order it led to: a late payment can confirm one while the reservation stays expired.
+    order: z.object({ id: z.uuid(), status: z.enum(['confirmed', 'refund_required']) }).nullable().default(null),
   }),
   serverTime: isoDate,
 });

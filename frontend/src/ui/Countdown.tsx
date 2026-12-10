@@ -1,6 +1,5 @@
+import { formatDateTime } from '../lib/format';
 import { formatDuration, useSecondsLeft } from '../lib/ticker';
-
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /**
  * A small self-contained countdown: only this component re-renders every second.
@@ -17,7 +16,7 @@ export function Countdown({ target, label, className }: { target: Date; label: s
         {formatDuration(secondsLeft)}
       </time>
       <span className="sr-only">
-        {label} {timeFormat.format(target)}
+        {label} {formatDateTime(target)}
       </span>
     </span>
   );

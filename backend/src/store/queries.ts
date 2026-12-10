@@ -17,6 +17,12 @@ export interface PlayerReservation {
   status: 'active' | 'completed' | 'expired';
   expiresAt: Date;
   payment: { id: string; status: string } | null;
+  /**
+   * The order this reservation led to, if any. A payment that arrives after the window
+   * ended can still confirm an order (units still free) while the reservation stays
+   * expired, so the outcome is read from the order, not from the reservation status.
+   */
+  order: { id: string; status: 'confirmed' | 'refund_required' } | null;
 }
 
 export async function findPlayerReservation(
@@ -32,12 +38,16 @@ export async function findPlayerReservation(
     expires_at: Date;
     payment_id: string | null;
     payment_status: string | null;
+    order_id: string | null;
+    order_status: 'confirmed' | 'refund_required' | null;
   }>(
     `SELECT r.id, r.offer_id, o.name AS offer_name, r.quantity, r.status, r.expires_at,
-            p.id AS payment_id, p.status AS payment_status
+            p.id AS payment_id, p.status AS payment_status,
+            ord.id AS order_id, ord.status AS order_status
        FROM reservations r
        JOIN offers o ON o.id = r.offer_id
        LEFT JOIN payments p ON p.reservation_id = r.id
+       LEFT JOIN orders ord ON ord.reservation_id = r.id
       WHERE r.id = $1 AND r.player_id = $2`,
     [input.reservationId, input.playerId],
   );
@@ -53,6 +63,7 @@ export async function findPlayerReservation(
     status,
     expiresAt: r.expires_at,
     payment: r.payment_id ? { id: r.payment_id, status: r.payment_status! } : null,
+    order: r.order_id ? { id: r.order_id, status: r.order_status! } : null,
   };
 }
 

@@ -127,6 +127,29 @@ describe('store routes', () => {
     expect(res.json().reservation.status).toBe('expired');
   });
 
+  it('a reservation paid after its window shows the order it led to: confirmed, or refund owed', async () => {
+    const view = async (id: string) =>
+      (await app.inject({ method: 'GET', url: `/api/reservations/${id}`, ...as(aliceToken) })).json().reservation;
+
+    // Units still free when the late payment arrives: confirmed, reservation stays expired.
+    const free = await createOffer(db, { stock: 5, opensAt: T0, now: T0 });
+    const late = (await reserve(aliceToken, free, 1)).json().reservation.id as string;
+    const latePay = (await checkout(aliceToken, late)).json().paymentId as string;
+    expect(await view(late)).toMatchObject({ status: 'active', order: null });
+    clock.advanceMinutes(6);
+    expect((await webhook('evt_late_free', latePay)).statusCode).toBe(200);
+    expect(await view(late)).toMatchObject({ status: 'expired', payment: { status: 'succeeded' }, order: { status: 'confirmed' } });
+
+    // The only unit resold in the meantime: refund owed.
+    const one = await createOffer(db, { stock: 1, opensAt: clock.now(), now: clock.now() });
+    const lost = (await reserve(aliceToken, one, 1)).json().reservation.id as string;
+    const lostPay = (await checkout(aliceToken, lost)).json().paymentId as string;
+    clock.advanceMinutes(6);
+    expect((await reserve(bobToken, one, 1)).statusCode).toBe(201);
+    expect((await webhook('evt_late_resold', lostPay)).statusCode).toBe(200);
+    expect(await view(lost)).toMatchObject({ status: 'expired', order: { status: 'refund_required' } });
+  });
+
   it('full flow over HTTP: reserve, checkout, webhook; the redirect is not needed to confirm', async () => {
     const offerId = await createOffer(db, { stock: 5, opensAt: T0, now: T0 });
     const reservationId = (await reserve(aliceToken, offerId, 3)).json().reservation.id as string;

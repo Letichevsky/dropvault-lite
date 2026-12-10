@@ -2,8 +2,10 @@ import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import type { ReservationView } from '../api/schemas';
 import { useReservation } from '../api/store';
+import { formatTime } from '../lib/format';
 import { formatDuration, useHasPassed, useSecondsLeft } from '../lib/ticker';
 import { errorMessage } from '../ui/errors';
+import { REFUND_TEXT } from '../payments/refundText';
 import { PayButton } from './PayButton';
 
 /** Large countdown; digits hidden from screen readers (they get the static deadline). */
@@ -16,7 +18,7 @@ function TimeLeft({ expiresAt }: { expiresAt: Date }) {
         {formatDuration(left)}
       </span>
       <span className="sr-only">
-        Pay before {new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(expiresAt)}
+        Pay before {formatTime(expiresAt)}
       </span>
     </div>
   );
@@ -105,9 +107,18 @@ export function ReservationPage() {
         </p>
       </div>
 
-      {r.status === 'completed' ? (
+      {/* The outcome comes from the order: a payment that arrives after the window can still
+          confirm one (units still free) while the reservation itself stays expired. */}
+      {r.status === 'completed' || r.order?.status === 'confirmed' ? (
         <>
           <Notice tone="ok">Paid. Your purchase is confirmed.</Notice>
+          <Link to="/purchases" className="text-accent-400 underline">
+            See My purchases
+          </Link>
+        </>
+      ) : r.order?.status === 'refund_required' ? (
+        <>
+          <Notice tone="warn">{REFUND_TEXT}</Notice>
           <Link to="/purchases" className="text-accent-400 underline">
             See My purchases
           </Link>
@@ -117,7 +128,7 @@ export function ReservationPage() {
           <Notice tone="warn">
             The reservation expired. The units went back to stock for everyone.
             {r.payment?.status === 'pending' &&
-              ' If a payment still arrives, we take the units again if any are left, otherwise it is refunded.'}
+              ' If a payment still arrives, we take the units again if any are left and they fit your limit of 3 per drop; otherwise it is refunded.'}
           </Notice>
           <Link to="/offers" className="text-accent-400 underline">
             Back to the drops

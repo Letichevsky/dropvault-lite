@@ -244,6 +244,35 @@ describe('reservation page', () => {
     expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
   });
 
+  it('paid after the window but units were still free: shows the confirmed purchase, not "expired"', async () => {
+    mockFetch(() =>
+      reservation({
+        status: 'expired',
+        expiresAt: new Date(T0.getTime() - 60_000).toISOString(),
+        payment: { id: '7a1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f', status: 'succeeded' },
+        order: { id: '8a1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f', status: 'confirmed' },
+      }),
+    );
+    renderApp(routes, { at, me: ALICE });
+    expect(await screen.findByText('Paid. Your purchase is confirmed.')).toBeInTheDocument();
+    expect(screen.queryByText(/reservation expired/i)).toBeNull();
+    expect(screen.queryByText(/went back to stock/i)).toBeNull();
+  });
+
+  it('paid after the window and refused: shows the refund text, not "expired"', async () => {
+    mockFetch(() =>
+      reservation({
+        status: 'expired',
+        expiresAt: new Date(T0.getTime() - 60_000).toISOString(),
+        payment: { id: '7a1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f', status: 'succeeded' },
+        order: { id: '8a1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f', status: 'refund_required' },
+      }),
+    );
+    renderApp(routes, { at, me: ALICE });
+    expect(await screen.findByText(/a refund is due/)).toHaveTextContent('over the limit of 3 units per drop');
+    expect(screen.queryByText(/went back to stock/i)).toBeNull();
+  });
+
   it('a checkout refused because the window ended is explained', async () => {
     mockFetch((url, init) =>
       init?.method === 'POST' ? { status: 409, body: { error: 'RESERVATION_EXPIRED' } } : reservation(),
@@ -280,11 +309,14 @@ describe('payment return page', () => {
     expect(await screen.findByText('Purchase confirmed')).toBeInTheDocument();
   });
 
-  it('explains refund_required', async () => {
+  it('explains refund_required with both causes: units resold, or over the per-player limit', async () => {
     mockFetch(() => payment('succeeded', { id: paymentId, status: 'refund_required' }));
     renderApp(routes, { at: `/checkout/return?payment_id=${paymentId}`, me: ALICE });
-    expect(await screen.findByText('Paid, but the drop sold out')).toBeInTheDocument();
-    expect(screen.getByText(/a refund is due/)).toBeInTheDocument();
+    expect(await screen.findByText('Paid, but no units for this payment')).toBeInTheDocument();
+    const text = screen.getByText(/a refund is due/);
+    expect(text).toHaveTextContent('sold in the meantime');
+    expect(text).toHaveTextContent('over the limit of 3 units per drop');
+    expect(screen.queryByText(/sold out/i)).toBeNull();
   });
 
   it('a declined payment points back to the reservation', async () => {

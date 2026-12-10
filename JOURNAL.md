@@ -376,6 +376,17 @@ in `DECISIONS.md`).
   synced its clock to it and an "upcoming" card looked already open. The fake API now stamps
   the test's own time.
 
+- **2026-12-10. Final check from a clean clone (docs/final).** Cloned the pushed branch into a
+  temporary folder and ran it as a separate Compose project on other host ports, so the
+  developer's stack and database were untouched. The build took 13 s (base images and npm
+  packages were cached locally) and the store answered 3.8 s after `up`: migrations 001-008,
+  seed, live listener, no restarts. Over HTTP: the three test logins and roles, admin 200 and
+  player 403 on the admin API, then reserve, checkout, the signed pay page, payment, webhook,
+  a confirmed order in My purchases. The one test command passed (190 + 22 + 84) both after
+  the stack was up and on a fresh volume before anything else was started. Nothing needed
+  fixing. AI_LOG was compared with the session transcript: 22 prompts, verbatim, in order (five
+  differ only by the app's paste wrapper; one was stored as a queued message).
+
 ## AI mistakes caught
 
 - **2026-12-10. Gaps found when re-checking `feat/db-schema` against the new
@@ -532,3 +543,16 @@ in `DECISIONS.md`).
   wrapped on four narrow shelf columns (shelves are four-up only from `xl` now), and an admin
   holding a reservation pushed Log out 14 px into the header padding at 375 px (below `sm`
   the "Drops" link is left to the logo, which goes to the same page).
+- **2026-12-10. Untrue texts after a late payment (final independent review).** The reservation
+  page decided by the reservation status alone, so a late payment that confirmed an order
+  (units still free) was shown as "expired, units went back"; and the refund text named only
+  one of the two causes of `refund_required` (resold, or over the per-player limit, which
+  Claude added later without updating the text). The view now carries its order; one wording
+  covers both causes. Tests and four mutation checks.
+- **2026-12-10. Dates in the browser's language** ("10 дек. 2026 г."): four formatters passed no
+  locale. One English formatter module now, and a lint rule against any other.
+- **2026-12-10. The AI workflow section overstated Vlad's role** ("reviewed every step"); he read
+  every report, tested, asked and decided merges, while the line-by-line review was the
+  separate session's. Corrected, along with who ran (Claude Code) and who checked (the review
+  session) the hang audit.
+
