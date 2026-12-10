@@ -376,6 +376,17 @@ in `DECISIONS.md`).
   synced its clock to it and an "upcoming" card looked already open. The fake API now stamps
   the test's own time.
 
+- **2026-12-10. Final check from a clean clone (docs/final).** Cloned the pushed branch into a
+  temporary folder and ran it as a separate Compose project on other host ports, so the
+  developer's stack and database were untouched. The build took 13 s (base images and npm
+  packages were cached locally) and the store answered 3.8 s after `up`: migrations 001-008,
+  seed, live listener, no restarts. Over HTTP: the three test logins and roles, admin 200 and
+  player 403 on the admin API, then reserve, checkout, the signed pay page, payment, webhook,
+  a confirmed order in My purchases. The one test command passed (190 + 22 + 84) both after
+  the stack was up and on a fresh volume before anything else was started. Nothing needed
+  fixing. AI_LOG was compared with the session transcript: 22 prompts, verbatim, in order (five
+  differ only by the app's paste wrapper; one was stored as a queued message).
+
 ## AI mistakes caught
 
 - **2026-12-10. Gaps found when re-checking `feat/db-schema` against the new

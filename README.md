@@ -19,6 +19,10 @@ cd dropvault-lite
 docker compose up --build
 ```
 
+Measured from a clean clone: the build takes about 15 s and the store answers about 4 s after
+the containers start, on a machine that already had the base images and npm packages cached.
+A first build on a new machine also downloads those, which usually takes a few minutes.
+
 Open the store at **http://localhost:8080**. nginx serves the app and proxies `/api` to the
 backend, which is not published on the host. The mock payment provider's pay page is on
 http://localhost:4000.
