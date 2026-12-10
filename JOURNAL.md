@@ -43,12 +43,32 @@ in `DECISIONS.md`).
 - **2026-12-10. Commit cadence changed.** From `feat/db-schema` on, Claude commits on the
   feature branch as it goes; merging into `main` and pushing still need an explicit command.
   `CLAUDE.md` updated accordingly.
+- **2026-12-10. Schema: no timestamp defaults.** No column has `DEFAULT now()`; the app
+  writes every timestamp from the Clock. UUID defaults (`gen_random_uuid()`) are fine —
+  they do not depend on time.
+- **2026-12-10. Double-order protection at the schema level.** `orders.reservation_id` and
+  `orders.payment_id` are `UNIQUE`, `webhook_events.event_id` is the primary key.
+  `payments.reservation_id` is `UNIQUE` (one payment attempt per reservation) — to revisit
+  in the checkout step if retry after a failed payment is needed.
+- **2026-12-10. Passwords: Node's built-in scrypt** instead of bcrypt — no native module,
+  no extra dependency. Sessions table stores only a SHA-256 hash of the token.
+- **2026-12-10. Seed: deterministic, relative to startup time, only into an empty DB.**
+  20 drops already live, 9 open 2–15 min after startup (demo), the rest over the next days.
+  Restart keeps data; `docker compose down -v` resets it. Trade-off: on a long-running
+  volume the "opening soon" drops will eventually all be open — reset fixes it.
+- **2026-12-10. Tests use a separate `dropvault_test` database**, created by a Postgres init
+  script. Each DB test file drops and re-migrates the schema; test files run sequentially
+  (`fileParallelism: false`) because they share the database. Missing `TEST_DATABASE_URL`
+  fails loudly instead of skipping.
 
 ## Problems and solutions
 
 - **2026-12-10. TypeScript 7 vs typescript-eslint.** The latest TypeScript is 7.0.2, but
   `typescript-eslint` 8.75 supports `typescript >=4.8.4 <6.1.0`. Pinned `typescript@~6.0.3`
   so linting works. Checked via the peer dependency range before installing.
+- **2026-12-10. Postgres init scripts run only on a fresh volume.** The test DB init script
+  did not exist on the volume created during setup, so `docker compose down -v` was needed
+  once. Documented in the commands; a fresh clone is unaffected.
 
 ## AI mistakes caught
 
