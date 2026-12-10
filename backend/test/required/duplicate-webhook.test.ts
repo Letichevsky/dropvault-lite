@@ -9,6 +9,7 @@ import type { Db } from '../../src/db/pool.js';
 import { startCheckout } from '../../src/payments/checkout.js';
 import { reserve } from '../../src/reservations/service.js';
 import { buildTestApp } from '../helpers/app.js';
+import { signedWebhook } from '../helpers/webhook.js';
 import { createTestDb } from '../helpers/db.js';
 import { createGame, createOffer, createPlayers, offerCounters } from '../helpers/fixtures.js';
 
@@ -41,12 +42,11 @@ describe('required: a webhook delivered twice gives one order', () => {
     await db.end();
   });
 
+  // Signed like the real provider; 2 units at 999 cents.
   const deliver = (eventId: string, status = 'succeeded') =>
-    app.inject({
-      method: 'POST',
-      url: '/api/webhooks/payments',
-      payload: { event_id: eventId, payment_id: paymentId, status },
-    });
+    app.inject(
+      signedWebhook({ event_id: eventId, payment_id: paymentId, status, amount_cents: 1998 }, { now: clock.now() }),
+    );
 
   async function orders() {
     const { rows } = await db.query<{ status: string; quantity: number }>(

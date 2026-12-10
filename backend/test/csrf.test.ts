@@ -67,6 +67,8 @@ describe('CSRF guard', () => {
 
   it('does not apply to the server-to-server payment webhook', async () => {
     const res = await post('/api/webhooks/payments', { origin: 'https://provider.example' });
-    expect(res.statusCode).toBe(400); // reached validation, not blocked as cross-site
+    // Not blocked as cross-site: it reached the webhook's own (signature) check.
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ error: 'INVALID_SIGNATURE' });
   });
 });

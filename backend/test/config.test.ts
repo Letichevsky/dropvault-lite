@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 
 describe('loadConfig', () => {
-  const base = { DATABASE_URL: 'postgres://u:p@localhost:5432/db' };
+  const base = {
+    DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+    PAYMENT_PROVIDER_SECRET: 'x'.repeat(32),
+  };
 
   it('defaults the reservation window to 5 minutes', () => {
     expect(loadConfig(base).reservationTtlMinutes).toBe(5);
@@ -40,6 +43,11 @@ describe('loadConfig', () => {
     for (const bad of ['cdn.example.com', 'https://cdn.example.com/', 'javascript:alert(1)', 'ftp://x.com']) {
       expect(() => loadConfig({ ...base, ASSETS_BASE_URL: bad })).toThrow(/ASSETS_BASE_URL/);
     }
+  });
+
+  it('requires a payment provider secret of at least 32 characters (no unauthenticated webhooks)', () => {
+    expect(() => loadConfig({ DATABASE_URL: base.DATABASE_URL })).toThrow(/PAYMENT_PROVIDER_SECRET/);
+    expect(() => loadConfig({ ...base, PAYMENT_PROVIDER_SECRET: 'short' })).toThrow(/PAYMENT_PROVIDER_SECRET/);
   });
 
   it('requires DATABASE_URL', () => {

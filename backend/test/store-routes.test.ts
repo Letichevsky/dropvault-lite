@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeClock } from '../src/clock.js';
 import type { Db } from '../src/db/pool.js';
 import { buildTestApp } from './helpers/app.js';
+import { amountOf, signedWebhook } from './helpers/webhook.js';
 import { createTestDb } from './helpers/db.js';
 import { createGame, createOffer, createPlayerWithPassword, createSessions, offerCounters } from './helpers/fixtures.js';
 
@@ -40,8 +41,13 @@ describe('store routes', () => {
     app.inject({ method: 'POST', url: `/api/offers/${offerId}/reservations`, payload: { quantity }, ...as(token) });
   const checkout = (token: string, reservationId: string) =>
     app.inject({ method: 'POST', url: `/api/reservations/${reservationId}/checkout`, ...as(token) });
-  const webhook = (eventId: string, paymentId: string, status = 'succeeded') =>
-    app.inject({ method: 'POST', url: '/api/webhooks/payments', payload: { event_id: eventId, payment_id: paymentId, status } });
+  const webhook = async (eventId: string, paymentId: string, status = 'succeeded') =>
+    app.inject(
+      signedWebhook(
+        { event_id: eventId, payment_id: paymentId, status, amount_cents: await amountOf(db, paymentId) },
+        { now: clock.now() },
+      ),
+    );
 
   it('every player route requires a session', async () => {
     const id = '00000000-0000-4000-8000-000000000000';
@@ -92,6 +98,8 @@ describe('store routes', () => {
       amount_cents: '1998',
       description: 'BMW M3 E46 x2',
       return_url: 'http://localhost:8080/checkout/return',
+      expires: String(T0.getTime() / 1000 + 3600),
+      sig: expect.stringMatching(/^[0-9a-f]{64}$/), // verified in payment-security.test.ts
     });
 
     expect((await checkout(aliceToken, reservationId)).json().paymentId).toBe(body.paymentId);
