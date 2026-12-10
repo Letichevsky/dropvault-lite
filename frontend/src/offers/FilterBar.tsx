@@ -86,7 +86,7 @@ export function FilterBar({
             {searching ? 'Searching…' : ''}
           </span>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex w-full flex-col gap-1 sm:w-auto">
           <label htmlFor={ids.game} className="text-xs font-medium text-ink-300">
             Game
           </label>
@@ -94,7 +94,7 @@ export function FilterBar({
             id={ids.game}
             value={filters.game}
             onChange={(e) => onChange({ ...filters, game: e.target.value })}
-            className={`${input} select-field`}
+            className={`${input} select-field w-full`}
           >
             <option value="">All games</option>
             {games.map((g) => (
@@ -104,33 +104,36 @@ export function FilterBar({
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.from} className="text-xs font-medium text-ink-300">
-            Opens from
-          </label>
-          <input
-            id={ids.from}
-            type="date"
-            value={filters.from}
-            onChange={(e) => onChange({ ...filters, from: e.target.value })}
-            aria-describedby={range ? ids.range : undefined}
-            aria-invalid={range ? true : undefined}
-            className={input}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.to} className="text-xs font-medium text-ink-300">
-            Opens until
-          </label>
-          <input
-            id={ids.to}
-            type="date"
-            value={filters.to}
-            onChange={(e) => onChange({ ...filters, to: e.target.value })}
-            aria-describedby={range ? ids.range : undefined}
-            aria-invalid={range ? true : undefined}
-            className={input}
-          />
+        {/* The two dates are a pair: they stay side by side, also on a narrow screen. */}
+        <div className="flex w-full gap-4 sm:w-auto">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <label htmlFor={ids.from} className="text-xs font-medium text-ink-300">
+              Opens from
+            </label>
+            <input
+              id={ids.from}
+              type="date"
+              value={filters.from}
+              onChange={(e) => onChange({ ...filters, from: e.target.value })}
+              aria-describedby={range ? ids.range : undefined}
+              aria-invalid={range ? true : undefined}
+              className={`${input} w-full min-w-0`}
+            />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <label htmlFor={ids.to} className="text-xs font-medium text-ink-300">
+              Opens until
+            </label>
+            <input
+              id={ids.to}
+              type="date"
+              value={filters.to}
+              onChange={(e) => onChange({ ...filters, to: e.target.value })}
+              aria-describedby={range ? ids.range : undefined}
+              aria-invalid={range ? true : undefined}
+              className={`${input} w-full min-w-0`}
+            />
+          </div>
         </div>
       </div>
 
