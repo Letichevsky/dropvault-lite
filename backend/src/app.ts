@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import type { Clock } from './clock.js';
 import type { Config } from './config.js';
 import type { Db } from './db/pool.js';
+import { registerAdminRoutes } from './http/admin-routes.js';
 import { registerAuthRoutes } from './http/auth-routes.js';
 import { csrfGuard } from './http/csrf.js';
 import { registerEventsRoute } from './http/events-route.js';
@@ -107,6 +108,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerOfferRoutes(app, deps);
   registerAuthRoutes(app, deps);
   registerStoreRoutes(app, deps);
+  registerAdminRoutes(app, deps);
   registerWebhookRoutes(app, deps);
 
   const live = deps.live
