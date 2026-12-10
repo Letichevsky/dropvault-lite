@@ -135,7 +135,10 @@ authenticated and why the amount cannot be tampered with.
   after commit, dropped on rollback, and reaches every instance that listens. Each instance
   keeps one dedicated `LISTEN` connection (not from the pool), coalesces stock changes for
   200 ms, reads the free stock once per batch and pushes only changed values. Payment events
-  go only to the owner's streams (player from the session). Global and per-IP connection
+  go only to the owner's streams. A stream is bound to the session that opened it: deleting
+  the session (logout, a new login replacing it, cleanup) sends `NOTIFY session_ended` and
+  every instance closes that session's streams; a stream never outlives its session. Global
+  and per-IP connection
   limits, a shared heartbeat, a 15-minute stream lifetime (the client reconnects and the
   session is checked again), slow readers dropped, all streams ended in `preClose`. If the
   `LISTEN` connection drops it reconnects and sends `resync` so clients re-fetch.
@@ -143,9 +146,9 @@ authenticated and why the amount cannot be tampered with.
   instance" semantics, but: `NOTIFY` takes a global lock at commit, which limits very high
   write rates; it does not work through PgBouncer in transaction mode; events sent while an
   instance is disconnected are lost (covered by `resync`, not replayed). At larger scale:
-  Redis pub/sub or CDC. A logged-out player's open stream keeps receiving their payment
-  events until it reconnects (at most 15 minutes). SSE over HTTP/1.1 is limited to ~6
-  connections per origin in browsers; HTTP/2 in front (nginx) removes that.
+  Redis pub/sub or CDC. SSE over HTTP/1.1 is limited to about 6 connections per origin in
+  browsers; HTTP/2 would remove that, but browsers only speak HTTP/2 over HTTPS, and the
+  local setup is plain HTTP (see README).
 
 ## 5. Caching during a live drop (extra)
 

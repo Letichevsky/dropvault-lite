@@ -39,6 +39,13 @@ docker compose down -v
 | `GET /api/payments/:id` | Payment status (set only by the webhook) |
 | `GET /api/me/purchases` | My purchases |
 
+Live updates use one SSE connection per browser tab. Over plain HTTP/1.1 a browser allows
+about 6 connections per origin, so with many tabs of the store open, further requests from
+that browser wait for a free connection. HTTP/2 multiplexes everything over one connection
+and removes the limit, but browsers only use HTTP/2 over HTTPS; this local setup runs plain
+HTTP, so it is not enabled here. In production the store would be served over HTTPS with
+HTTP/2.
+
 ## Images
 
 Offer images and game covers are static files in `frontend/public/images`. In production

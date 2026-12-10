@@ -198,6 +198,12 @@ in `DECISIONS.md`).
   Client contract for the frontend: open the stream, re-fetch the list on `hello`/`resync`,
   then apply events. Behind nginx, `TRUST_PROXY` must be set or the per-IP stream limit (like
   the login limit) would see only the proxy's IP.
+- **2026-12-10. SSE streams are bound to their session.** `NOTIFY session_ended` from a trigger
+  on session delete (migration 005) closes that session's streams on every instance; a new
+  login deletes the session it replaces; a stream's lifetime is capped by its session expiry.
+- **2026-12-10. No HTTP/2 locally.** Browsers use HTTP/2 only over HTTPS and the local setup is
+  plain HTTP, so the ~6 connections per origin limit of HTTP/1.1 applies; documented in the
+  README.
 
 ## Problems and solutions
 
@@ -319,3 +325,11 @@ in `DECISIONS.md`).
   trigger, Claude's first mutation renamed the trigger instead of disabling it, so all tests
   passed. Noticed because a passing mutation is suspicious; redone as `WHEN (false)`, which
   the tests catch. A mutation only proves something if it really removes the behaviour.
+- **2026-12-10. SSE stream bound to a player instead of a session (found by the user's review).**
+  The player was resolved once on connect, so after logout the stream kept that player for up
+  to 15 minutes, and if another player logged in in the same tab, the old stream kept
+  receiving the previous player's payment events. Claude had listed this as an accepted
+  trade-off ("a logged-out player's stream keeps receiving their events") instead of seeing it
+  as a data leak between players on a shared device. Fixed: streams are bound to the session,
+  closed on every instance when it ends, a login replaces the previous session, and a stream
+  never outlives its session. Tests and four mutation checks.
