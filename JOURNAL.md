@@ -37,9 +37,12 @@ in `DECISIONS.md`).
   flags `Date.now()` and `new Date()` (no arguments) everywhere in the backend except
   `src/clock.ts`. `new Date(value)` (parsing) stays allowed. `NOW()` in SQL is still a
   review-only rule.
-- **2026-12-10. One backend image for running and testing.** The image keeps dev
-  dependencies so `docker compose run --rm -e NODE_ENV=test backend npm test` works without
-  Node on the host.
+- **2026-12-10. One backend image for running and testing.** _Superseded below:_ the image
+  kept dev dependencies so tests could run in it.
+- **2026-12-10. Multi-stage backend image.** `runtime` stage: compiled JS + production deps
+  only, runs as the non-root `node` user (267 MB). `test` stage: sources + dev deps, used
+  only by the `backend-test` compose service (profile `test`), never shipped.
+  Tests: `docker compose run --rm --build backend-test`.
 - **2026-12-10. Commit cadence changed.** From `feat/db-schema` on, Claude commits on the
   feature branch as it goes; merging into `main` and pushing still need an explicit command.
   `CLAUDE.md` updated accordingly.

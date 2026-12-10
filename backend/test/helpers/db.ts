@@ -7,7 +7,7 @@ export function testDatabaseUrl(): string {
   if (!url) {
     // Fail loudly: DB tests must never be skipped silently.
     throw new Error(
-      'TEST_DATABASE_URL is not set. Run tests via: docker compose run --rm --build backend npm test',
+      'TEST_DATABASE_URL is not set. Run tests via: docker compose run --rm --build backend-test',
     );
   }
   return url;

@@ -96,7 +96,7 @@ invariants and must be covered by tests.
 
 - Start everything: `docker compose up --build`
 - Backend tests in Docker (uses the separate `dropvault_test` DB):
-  `docker compose run --rm --build -e NODE_ENV=test backend npm test`
+  `docker compose run --rm --build backend-test`
 - Reset all data (re-seed, re-create test DB): `docker compose down -v`
 - Backend locally (from `backend/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`
 - Health check: `curl localhost:3000/api/health`
