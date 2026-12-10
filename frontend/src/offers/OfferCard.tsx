@@ -1,11 +1,13 @@
-import { memo, useId, useState } from 'react';
+import { memo, useId, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../api/client';
 import { useMe } from '../api/queries';
-import type { Category, Game, Offer } from '../api/schemas';
+import type { ActiveReservation, Category, Game, Offer } from '../api/schemas';
 import { useReserve } from '../api/store';
 import { useHasPassed } from '../lib/ticker';
 import { useLiveStock } from '../live/stockStore';
+import { PayButton } from '../reservations/PayButton';
+import { useMyStake } from '../reservations/myReservations';
 import { Countdown } from '../ui/Countdown';
 import { errorMessage, formatPrice } from '../ui/errors';
 import { BonusBadge, CoinFan } from './CoinFan';
@@ -83,7 +85,58 @@ function LoginToReserve() {
   );
 }
 
-function ReserveControl({ offer, listAt }: { offer: Offer; listAt: number }) {
+/**
+ * My reservation of this offer, in place of the Reserve button: how many units, the time
+ * left, and Pay now. When the window ends it gives way to `children` (the Reserve control)
+ * at that second; a payment re-fetches the list and the card follows.
+ */
+function HeldReservation({ held, offerName, children }: { held: ActiveReservation; offerName: string; children: ReactNode }) {
+  const ended = useHasPassed(held.expiresAt);
+  if (ended) return children;
+  return (
+    <div className="flex w-full items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-col text-xs leading-tight">
+        <span className="font-semibold text-accent-400">Your reservation: {held.quantity}</span>
+        <span className="text-ink-300">
+          Ends in <Countdown target={held.expiresAt} label="Pay before" className="font-semibold text-ink-100" />
+        </span>
+      </div>
+      <div className="relative shrink-0">
+        <PayButton
+          reservationId={held.id}
+          accessibleLabel={`Pay now for ${held.quantity} of ${offerName}`}
+          className="h-10 rounded-lg bg-accent-500 px-3 text-sm font-semibold text-ink-950 hover:bg-accent-400 disabled:opacity-50"
+          errorClassName="absolute right-0 top-full mt-1 w-48 text-right text-xs"
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The action row: my reservation if I hold one, otherwise Reserve within stock and my limit. */
+function CardAction({ offer, listAt }: { offer: Offer; listAt: number }) {
+  const stake = useMyStake(offer.id);
+  const reserve = <ReserveControl offer={offer} listAt={listAt} owned={stake.owned} maxUnits={stake.maxUnits} />;
+  return stake.held ? (
+    <HeldReservation held={stake.held} offerName={offer.name}>
+      {reserve}
+    </HeldReservation>
+  ) : (
+    reserve
+  );
+}
+
+function ReserveControl({
+  offer,
+  listAt,
+  owned,
+  maxUnits,
+}: {
+  offer: Offer;
+  listAt: number;
+  owned: number;
+  maxUnits: number;
+}) {
   const me = useMe();
   const navigate = useNavigate();
   const reserve = useReserve();
@@ -91,12 +144,17 @@ function ReserveControl({ offer, listAt }: { offer: Offer; listAt: number }) {
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<{ text: string; reservationId?: string } | null>(null);
   const quantityId = useId();
-  const max = Math.min(3, available);
+  // Within free stock and my per-player limit (units I already own count).
+  const leftForMe = Math.max(0, maxUnits - owned);
+  const max = Math.min(3, available, leftForMe);
 
   if (available <= 0) {
     return <span className="text-sm font-semibold text-danger-400">Sold out</span>;
   }
   if (!me.data) return <LoginToReserve />;
+  if (leftForMe === 0) {
+    return <span className="text-sm text-ink-300">You own the maximum of this drop ({maxUnits}).</span>;
+  }
 
   async function onReserve() {
     setError(null);
@@ -235,7 +293,7 @@ export const OfferCard = memo(function OfferCard({
         <StockMeter offer={offer} listAt={listAt} />
         <div className={ACTION}>
           {open ? (
-            <ReserveControl offer={offer} listAt={listAt} />
+            <CardAction offer={offer} listAt={listAt} />
           ) : (
             <p className="text-sm text-ink-300">
               Opens in <Countdown target={offer.opensAt} label="Opens at" className="font-semibold text-ink-100" />
