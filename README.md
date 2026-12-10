@@ -26,6 +26,19 @@ docker compose down -v
 | `alice` | `alice-pass` |
 | `bob` | `bob-pass` |
 
+## API at a glance
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/offers` | Offer list: `q`, `game`, `category`, `opensFrom`, `opensTo`, `live`, `limit`, `cursor` |
+| `GET /api/games` | Games for the filter |
+| `GET /api/events` | Live updates (SSE): free stock for everyone, payment status for the logged-in player |
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Session |
+| `POST /api/offers/:id/reservations` | Reserve 1-3 units |
+| `POST /api/reservations/:id/checkout` | Get the signed pay link |
+| `GET /api/payments/:id` | Payment status (set only by the webhook) |
+| `GET /api/me/purchases` | My purchases |
+
 ## Images
 
 Offer images and game covers are static files in `frontend/public/images`. In production

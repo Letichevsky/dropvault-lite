@@ -185,6 +185,19 @@ in `DECISIONS.md`).
   Vitest timeouts and a hard per-suite limit in `scripts/run-tests.sh`. Compose: restart
   `unless-stopped`, explicit `stop_grace_period`. No durable delivery queue in the mock
   provider (README says a real one would have it).
+- **2026-12-10. Offer list (`feat/offers-api`).** `GET /api/offers`: search by name (ILIKE
+  with `%`, `_` and `\` escaped; trigram GIN index), filters by game, category, opening
+  date range (inclusive) and live only; pages of 12 (max 30) with a keyset cursor. Sort:
+  live drops newest first, then upcoming soonest first, as two keyset segments on
+  `(opens_at, id)`; the segment boundary (`asOf`) is frozen in the cursor so a drop that
+  opens mid-scroll is not repeated or skipped. Free stock on read excludes reservations whose
+  window has ended. Images through `ASSETS_BASE_URL`; `serverTime` in the response.
+  `GET /api/games` is cacheable; all other API responses default to `no-store`.
+- **2026-12-10. Live updates over SSE with `LISTEN/NOTIFY`.** See `DECISIONS.md` 4. The hub is
+  created by `buildApp` only when `live: true` (production), so most tests open no streams.
+  Client contract for the frontend: open the stream, re-fetch the list on `hello`/`resync`,
+  then apply events. Behind nginx, `TRUST_PROXY` must be set or the per-IP stream limit (like
+  the login limit) would see only the proxy's IP.
 
 ## Problems and solutions
 
@@ -218,6 +231,9 @@ in `DECISIONS.md`).
 - **2026-12-10. `kill -9 1` inside a container does nothing.** The kernel ignores signals to
   PID 1 that it has no handler for, even SIGKILL from inside, so it is not a crash
   simulation. The restart policy was verified by letting the process exit on its own.
+- **2026-12-10. The command-safety check refused a large heredoc** (it could not parse the
+  embedded SQL/TypeScript with certainty). Nothing was deleted; the files were written with
+  the editor tool instead.
 
 ## AI mistakes caught
 
@@ -295,3 +311,11 @@ in `DECISIONS.md`).
   brought back the old version and the new code was lost. Noticed in the next run (pattern
   not found) and from `git status`. Rewritten from the session, committed, re-run. The script
   now refuses to mutate a file with uncommitted changes, and the rule is: commit, then mutate.
+- **2026-12-10. A logger workaround in `index.ts`.** Claude first built the live hub before the
+  app existed and passed it a late-bound logger through a mutable adapter. Caught in
+  self-review against the "no workarounds" rule: `buildApp` now creates the hub with
+  `app.log` and exposes it as `app.live`.
+- **2026-12-10. An ineffective mutation.** To check that the tests depend on the payment
+  trigger, Claude's first mutation renamed the trigger instead of disabling it, so all tests
+  passed. Noticed because a passing mutation is suspicious; redone as `WHEN (false)`, which
+  the tests catch. A mutation only proves something if it really removes the behaviour.
