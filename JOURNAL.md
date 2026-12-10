@@ -105,6 +105,9 @@ in `DECISIONS.md`).
   and the webhook handler, so it is written in `feat/checkout-webhook`.
 - **2026-12-10. Tests are checked by mutation.** For each required test the protection was
   removed temporarily (stock condition, lazy expiry call) to see the test fail, then restored.
+- **2026-12-10. Offer list computes free stock on read** without counting reservations whose
+  window has already ended (to be implemented in the offer list step), so displayed stock
+  does not lag behind the sweeper.
 
 ## Problems and solutions
 

@@ -78,3 +78,13 @@ All good, I accept your decisions. Merge feat/db-schema into main and push.
 Next is feat/reservations, the core of the whole task, so maximum attention here. Reservation, expiry and both required tests from the brief: 200 parallel reserves on an offer with 20 units give exactly 20 successes, and with a controlled clock an unpaid reservation expires and its units come back. If the duplicate webhook test depends on checkout, it can go in the next step, but tell me that explicitly.
 For every key query, briefly explain what it does and why it's safe under parallel requests, I'll have to defend that live. Commit as you go, push the branch and stop before merging.
 ```
+
+## Prompt 8
+
+```text
+Great work, especially proving the tests by breaking the code on purpose. On your decisions: first, yes, we keep one active reservation per player per offer, it directly protects the brief's rule that a reservation can't be extended or renewed. Second, yes, let the offer list compute free stock on read without counting reservations that have already expired by time, we'll do that in the offer list step. Merge feat/reservations into main and push.
+Next is feat/checkout-webhook. We do it with option C, as agreed: one payment intent per reservation, failed can be retried within the window, succeeded is final. A mock provider with a pay page with succeed and fail buttons, the webhook confirms the purchase, and the browser redirect confirms nothing. A duplicate webhook doesn't create a second order, and do the second required test for the duplicate webhook here too. A late succeeded webhook after the reservation expired, as agreed: if there's free stock, we take it atomically with the same conditional UPDATE and confirm the order, if not, the status is refund_required. And fill in section 3 of DECISIONS.md.
+Also think about edge cases with the provider. A payment can stay pending forever if the webhook never comes, so make sure a pending payment never blocks reservation expiry, and cover that with a test. And the webhook handler should accept only the statuses we know; an unknown status, an unknown payment id or a malformed body gets rejected with a clear error and logged, without changing anything in the database.
+And one small thing on the side: make the image base URL configurable through an env variable like ASSETS_BASE_URL, empty by default, and add one line to the README that in production the images would live in object storage like S3 or R2 behind a CDN, and switching is just a matter of changing that variable. Don't add any real storage service.
+As usual: commit as you go, explain the key queries, push the branch and stop before merging.
+```
