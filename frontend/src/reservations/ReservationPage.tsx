@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import type { ReservationView } from '../api/schemas';
 import { useReservation } from '../api/store';
+import { formatTime } from '../lib/format';
 import { formatDuration, useHasPassed, useSecondsLeft } from '../lib/ticker';
 import { errorMessage } from '../ui/errors';
 import { REFUND_TEXT } from '../payments/refundText';
@@ -17,7 +18,7 @@ function TimeLeft({ expiresAt }: { expiresAt: Date }) {
         {formatDuration(left)}
       </span>
       <span className="sr-only">
-        Pay before {new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(expiresAt)}
+        Pay before {formatTime(expiresAt)}
       </span>
     </div>
   );

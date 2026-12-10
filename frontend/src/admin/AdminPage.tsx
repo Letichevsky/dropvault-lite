@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { ApiError } from '../api/client';
 import { useGames } from '../api/queries';
 import type { Category } from '../api/schemas';
+import { formatDateTime } from '../lib/format';
 import { serverNow } from '../lib/serverClock';
 import { useInfiniteScroll } from '../offers/useInfiniteScroll';
 import { errorMessage, formatPrice } from '../ui/errors';
@@ -18,7 +19,6 @@ import {
 } from './dropForm';
 
 const input = 'h-10 w-full rounded-lg border border-ink-600 bg-ink-900 px-3 text-sm text-ink-100';
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** "YYYY-MM-DDTHH:mm" in local time, as a datetime-local input expects. */
 function localInputValue(ms: number): string {
@@ -406,7 +406,7 @@ function OrdersTable() {
                   <td className="py-2.5 pr-4 text-right tabular-nums">{o.quantity}</td>
                   <td className="py-2.5 pr-4 text-right tabular-nums">{formatPrice(o.amountCents)}</td>
                   <td className="py-2.5 pr-4 whitespace-nowrap">
-                    <time dateTime={o.createdAt.toISOString()}>{timeFormat.format(o.createdAt)}</time>
+                    <time dateTime={o.createdAt.toISOString()}>{formatDateTime(o.createdAt)}</time>
                   </td>
                   <td className="py-2.5">
                     {o.status === 'refund_required' ? (

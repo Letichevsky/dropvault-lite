@@ -32,6 +32,5 @@ export function isUnauthenticated(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401;
 }
 
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-export const formatPrice = (cents: number) => money.format(cents / 100);
-export const formatCoins = (n: number) => new Intl.NumberFormat('en-US').format(n);
+// Kept here for existing imports; the formatting itself lives in lib/format.ts.
+export { formatCoins, formatPrice } from '../lib/format';

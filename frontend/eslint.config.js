@@ -12,6 +12,20 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
+      // Dates, times and numbers are formatted in English in one place (src/lib/format.ts),
+      // never in the browser's language.
+      'no-restricted-properties': [
+        'error',
+        { object: 'Intl', property: 'DateTimeFormat', message: 'Use src/lib/format.ts (English locale).' },
+        { object: 'Intl', property: 'NumberFormat', message: 'Use src/lib/format.ts (English locale).' },
+        { property: 'toLocaleString', message: 'Use src/lib/format.ts (English locale).' },
+        { property: 'toLocaleDateString', message: 'Use src/lib/format.ts (English locale).' },
+        { property: 'toLocaleTimeString', message: 'Use src/lib/format.ts (English locale).' },
+      ],
     },
+  },
+  {
+    files: ['src/lib/format.ts'],
+    rules: { 'no-restricted-properties': 'off' },
   },
 );

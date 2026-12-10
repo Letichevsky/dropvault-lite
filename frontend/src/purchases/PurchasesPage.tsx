@@ -5,11 +5,11 @@ import { usePurchases } from '../api/store';
 import { useInfiniteScroll } from '../offers/useInfiniteScroll';
 import { REFUND_SHORT } from '../payments/refundText';
 import { PayButton } from '../reservations/PayButton';
+import { formatDateTime } from '../lib/format';
 import { useActiveReservations } from '../reservations/myReservations';
 import { Countdown } from '../ui/Countdown';
 import { errorMessage, formatCoins, formatPrice } from '../ui/errors';
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const ROW = 'flex h-24 items-center gap-4 rounded-xl border border-ink-700 bg-ink-900 p-3';
 
 /** The item's picture, or its number of coins for a coin pack. */
@@ -79,7 +79,7 @@ function PurchaseRow({ p }: { p: Purchase }) {
           {p.gameName} · {p.quantity} × · {formatPrice(p.amountCents)}
         </p>
         <p className="text-xs text-ink-400">
-          <time dateTime={p.purchasedAt.toISOString()}>{timeFormat.format(p.purchasedAt)}</time>
+          <time dateTime={p.purchasedAt.toISOString()}>{formatDateTime(p.purchasedAt)}</time>
         </p>
       </div>
       {p.status === 'confirmed' ? (
