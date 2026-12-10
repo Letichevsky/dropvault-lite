@@ -22,6 +22,10 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, DB_POOL_MAX: '0' })).toThrow(/DB_POOL_MAX/);
   });
 
+  it('defaults the sweeper interval to 5 seconds', () => {
+    expect(loadConfig(base).sweeperIntervalMs).toBe(5_000);
+  });
+
   it('requires DATABASE_URL', () => {
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
   });

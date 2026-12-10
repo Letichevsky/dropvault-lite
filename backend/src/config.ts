@@ -7,6 +7,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   // Reservation window from the brief: configurable, default 5 minutes.
   RESERVATION_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
+  // How often expired reservations are released in the background. Correctness does not
+  // depend on it (reserve expires lazily); it only bounds how stale displayed stock is.
+  SWEEPER_INTERVAL_MS: z.coerce.number().int().min(100).default(5_000),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
@@ -17,6 +20,7 @@ export interface Config {
   port: number;
   databaseUrl: string;
   reservationTtlMinutes: number;
+  sweeperIntervalMs: number;
   dbPool: PoolOptions;
 }
 
@@ -35,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
     reservationTtlMinutes: e.RESERVATION_TTL_MINUTES,
+    sweeperIntervalMs: e.SWEEPER_INTERVAL_MS,
     dbPool: {
       max: e.DB_POOL_MAX,
       connectionTimeoutMs: e.DB_CONNECTION_TIMEOUT_MS,

@@ -4,6 +4,7 @@ import { loadConfig } from './config.js';
 import { migrate } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { seedIfEmpty } from './db/seed.js';
+import { startSweeper } from './reservations/sweeper.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -17,8 +18,11 @@ async function main(): Promise<void> {
   const seeded = await seedIfEmpty(db, clock);
   app.log.info({ seeded }, seeded ? 'seed data inserted' : 'seed skipped: database not empty');
 
+  const sweeper = startSweeper({ db, clock, log: app.log }, config.sweeperIntervalMs);
+
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`${signal} received, shutting down`);
+    await sweeper.stop();
     await app.close();
     await db.end();
     process.exit(0);
