@@ -216,3 +216,11 @@ Small layout things. In the Game dropdown the arrow is pressed against the right
 I've checked mobile visually and it looks fine, but after these changes check narrow screens yourself too.
 As usual: commit as you go, tests and mutation checks, push the branch and stop so I can look in the browser.
 ```
+
+## Prompt 19
+
+```text
+Great work, especially measuring the flicker instead of guessing, and the test that caught every card re-rendering. I've looked at the store. Merge feat/store-polish into main and push.
+Next is feat/admin, the optional item from the brief: a minimal admin page where you can create a drop and see the list of orders. Here's how I see it: a separate seeded admin account with a role that's checked on the server, an /admin page, and all the login protection and CSRF we already have apply to it too. Creating a drop: game, name, category, price, stock, opening time, an image picked from the files already in the project, no uploads, and the coins field with the same rules as in the schema. A list of all orders from all players: player, item, quantity, amount, time, status, with refund_required clearly highlighted. A new drop should appear for players live, without a reload. Right now the stock trigger only fires on update, so think about how to tell clients about a new offer. No full back office: no editing, no deleting.
+First briefly propose a plan if you see important decisions, then build it. As usual: commit as you go, tests and mutation checks, push the branch and stop so I can look.
+```
