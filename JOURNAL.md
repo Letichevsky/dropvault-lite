@@ -133,6 +133,36 @@ in `DECISIONS.md`).
   is passed through. The per-package `test` stages and services were removed.
 - **2026-12-10. Demo button on the pay page:** "Pay (deliver webhook twice, demo)" sends the
   same event twice, to show webhook idempotency live without curl.
+- **2026-12-10. Sessions (`feat/auth`).** Opaque 256-bit token in an `HttpOnly`,
+  `SameSite=Lax`, `Path=/` cookie (`Secure` via `COOKIE_SECURE`, off only for local HTTP);
+  only its SHA-256 is stored; fixed 12 h TTL; new token on every login (no fixation);
+  logout deletes the row (immediate revocation). Chosen over JWT: revocable, nothing to sign,
+  so no secret key to manage.
+- **2026-12-10. Login errors are uniform.** Wrong password, unknown user and malformed body all
+  get `401 {"error":"INVALID_CREDENTIALS","message":"Invalid username or password"}`. An
+  unknown username is still checked against a dummy scrypt hash, so timing does not reveal
+  which usernames exist.
+- **2026-12-10. Brute-force protection in Postgres** (`login_throttle`, migration 003):
+  fixed 15-minute windows, 5 failures per username, 20 per IP (configurable). The attempt is
+  counted atomically before the password check (race-free, and a blocked attempt costs no
+  scrypt). Success resets the username counter and returns the attempt to the IP. Unknown
+  usernames are throttled too. Blocked → `429` with `Retry-After`. Trade-off: a per-username
+  limit lets an attacker lock a known username for 15 minutes (a temporary lock is the
+  accepted price; CAPTCHA or progressive delay would be the next step).
+- **2026-12-10. CSRF: needed, because the session is a cookie.** Three layers: `SameSite=Lax`;
+  JSON-only API (a cross-site form cannot send JSON, a cross-site fetch with JSON needs a CORS
+  preflight that is never granted); and an origin check on every unsafe method —
+  `Sec-Fetch-Site` must be `same-origin`/`none`, otherwise `Origin` must equal `APP_ORIGIN`.
+  Requests with neither header are non-browser clients and cannot carry a victim's cookie.
+  No CSRF token: it would defend the same threat. The webhook is exempt (server-to-server).
+- **2026-12-10. Client IP behind a proxy:** `TRUST_PROXY` (Fastify `trustProxy`), empty by
+  default. Must be set when nginx fronts the API, or every login would count against the
+  proxy's IP. To be configured in the frontend step.
+- **2026-12-10. Player routes take the player only from the session** and scope every query by
+  it: another player's reservation, payment or order is a plain 404. My purchases uses keyset
+  pagination (`created_at, id`), at most 50 per page, no `COUNT(*)`.
+- **2026-12-10. One test command:** `docker compose run --rm --build tests`; the HTTP version of
+  the 200-parallel-reserves test is in `test/required/no-oversell-http.test.ts`.
 
 ## Problems and solutions
 
@@ -150,6 +180,10 @@ in `DECISIONS.md`).
   validation and got a misleading `400 INVALID_WEBHOOK`. Found by the "not JSON at all" test.
   The API is JSON-only now: the text parser is removed and such requests get `415
   MALFORMED_BODY`.
+- **2026-12-10. `ALREADY_RESERVED` vs `SOLD_OUT`.** A player holding the last units got
+  `SOLD_OUT` on a second reserve, because the stock check ran before the insert that hits the
+  unique index. Found by the new HTTP route test. Fix: under the offer lock, check for the
+  player's active reservation before taking stock; the index stays as the last layer.
 
 ## AI mistakes caught
 
@@ -184,3 +218,16 @@ in `DECISIONS.md`).
 - **2026-12-10. Missing edge case: event id reused for a different payment.** The first
   webhook version would have treated it as a harmless duplicate and hidden a provider bug.
   Caught in self-review; now it is a `409 EVENT_ID_CONFLICT`, logged, nothing written.
+- **2026-12-10. A staged file deletion slipped into the wrong commit.** `git rm` of the old
+  sweeper was still staged when Claude committed the auth routes, so that commit deleted
+  `sweeper.ts` while `index.ts` still imported it (the commit did not build). Caught by
+  reviewing `git show --stat` of the new commits. Fixed before pushing: the three local
+  commits were redone with the right contents, and every new commit was type-checked in
+  isolation.
+- **2026-12-10. Lock-order deadlock in login success.** The first `registerLoginSuccess` locked
+  the username row, then the IP row, the reverse of `registerLoginAttempt`. Caught in
+  self-review; now two single-row autocommit statements.
+- **2026-12-10. Test isolation, again.** In the first CSRF tests a forged logout that got
+  through (in a mutation run) deleted the shared session and made an unrelated test fail.
+  Fixed with a fresh session per test. Lesson applied: every test that mutates shared state
+  gets its own fixture.

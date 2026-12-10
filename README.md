@@ -19,6 +19,13 @@ the moment of seeding, so a fresh demo needs a fresh database:
 docker compose down -v
 ```
 
+## Test logins
+
+| Username | Password |
+| --- | --- |
+| `alice` | `alice-pass` |
+| `bob` | `bob-pass` |
+
 ## Images
 
 Offer images and game covers are static files in `frontend/public/images`. In production
