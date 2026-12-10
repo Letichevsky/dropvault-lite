@@ -43,7 +43,8 @@ describe('home page storefront', () => {
     expect(within(liveShelf).getAllByText('Log in to reserve')).toHaveLength(4);
     expect(within(soonShelf).getByRole('article', { name: 'Soon 0' })).toHaveTextContent('Opens in 1:00');
 
-    expect(calls.map((c) => c.url.search).sort()).toEqual(['?live=true&limit=4', '?upcoming=true&limit=4']);
+    // "Live now" asks only for drops that can still be bought.
+    expect(calls.map((c) => c.url.search).sort()).toEqual(['?live=true&inStock=true&limit=4', '?upcoming=true&limit=4']);
     expect(screen.getByRole('link', { name: 'All drops' })).toHaveAttribute('href', '/offers');
   });
 

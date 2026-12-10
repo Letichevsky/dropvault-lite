@@ -60,7 +60,8 @@ export function HomePage() {
         )}
       </section>
 
-      <OfferShelf title="Live now" apiQuery="live=true" empty="Nothing is on sale right now." />
+      {/* Only what can still be bought; the full list keeps sold-out drops. */}
+      <OfferShelf title="Live now" apiQuery="live=true&inStock=true" empty="Nothing is on sale right now." />
       <OfferShelf title="Opening soon" apiQuery="upcoming=true" empty="No drops are scheduled yet." />
 
       <div className="flex justify-center">

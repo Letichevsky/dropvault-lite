@@ -26,6 +26,7 @@ const offersQuery = z
     opensTo: z.preprocess(emptyToUndefined, z.iso.datetime({ offset: true }).optional()),
     live: z.enum(['true', 'false']).optional(),
     upcoming: z.enum(['true', 'false']).optional(),
+    inStock: z.enum(['true', 'false']).optional(),
     limit: z.coerce.number().int().min(1).max(OFFERS_PAGE_MAX).default(OFFERS_PAGE_DEFAULT),
     cursor: z.string().max(300).optional(),
   })
@@ -89,6 +90,7 @@ export function registerOfferRoutes(app: FastifyInstance, deps: { db: Db; clock:
         opensFrom: q.opensFrom ? new Date(q.opensFrom) : undefined,
         opensTo: q.opensTo ? new Date(q.opensTo) : undefined,
         when: q.live === 'true' ? 'live' : q.upcoming === 'true' ? 'upcoming' : undefined,
+        inStock: q.inStock === 'true',
       },
     });
 

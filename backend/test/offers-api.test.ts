@@ -137,6 +137,27 @@ describe('offer list API', () => {
       expect(await walk({ upcoming: 'true', limit: '10' })).toEqual(['Later', 'Tomorrow']);
     });
 
+    it('in stock only: no sold-out drops (the home "Live now" shelf); counts expired holds as free', async () => {
+      const soldOut = await offer('Live sold out', min(-1));
+      await db.query('UPDATE offers SET sold = stock WHERE id = $1', [soldOut]);
+      // Every unit held by a reservation whose window has ended (not swept yet): still for sale.
+      const held = await offer('Live held by an ended reservation', min(-2), { stock: 2 });
+      await db.query('UPDATE offers SET reserved = 2 WHERE id = $1', [held]);
+      await db.query(
+        `INSERT INTO reservations (offer_id, player_id, quantity, status, created_at, expires_at)
+         VALUES ($1, $2, 2, 'active', $3, $4)`,
+        [held, player, min(-6), min(-1)],
+      );
+      expect(await walk({ live: 'true', limit: '10' })).toContain('Live sold out');
+      expect(await walk({ live: 'true', inStock: 'true', limit: '2' })).toEqual([
+        'Live held by an ended reservation',
+        'Live new',
+        'Live mid',
+        'Live old',
+      ]);
+      expect((await list({ inStock: 'maybe' })).res.statusCode).toBe(400);
+    });
+
     it('live and upcoming together are rejected', async () => {
       const { res } = await list({ live: 'true', upcoming: 'true' });
       expect(res.statusCode).toBe(400);

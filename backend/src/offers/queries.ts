@@ -32,6 +32,8 @@ export interface OfferFilters {
   opensTo?: Date;
   /** Only drops that are open now, or only those not open yet. Default: both. */
   when?: 'live' | 'upcoming';
+  /** Only drops with free units right now (the home page's "Live now" shelf). */
+  inStock?: boolean;
 }
 
 export interface OfferCursor {
@@ -90,6 +92,8 @@ function filterConditions(filters: OfferFilters, bind: (v: unknown) => string): 
   if (filters.category) where.push(`o.category = ${bind(filters.category)}`);
   if (filters.opensFrom) where.push(`o.opens_at >= ${bind(filters.opensFrom)}`);
   if (filters.opensTo) where.push(`o.opens_at <= ${bind(filters.opensTo)}`);
+  // The same free-stock expression the list shows (needs the EXPIRED_UNRELEASED join).
+  if (filters.inStock) where.push(`${AVAILABLE} > 0`);
   return where;
 }
 
