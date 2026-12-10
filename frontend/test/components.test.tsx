@@ -105,7 +105,7 @@ describe('login page', () => {
     await screen.findByLabelText('Player name');
     await fill('alice', 'alice-pass');
     await waitFor(() => expect(router.state.location.pathname).toBe('/purchases'));
-    expect(qc.getQueryData(queryKeys.me)).toEqual(ALICE);
+    expect(qc.getQueryData(queryKeys.me)).toEqual({ ...ALICE, role: 'player' });
   });
 });
 

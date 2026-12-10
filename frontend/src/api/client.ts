@@ -11,7 +11,12 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    readonly details: { retryAfterSeconds?: number; reservationId?: string; message?: string } = {},
+    readonly details: {
+      retryAfterSeconds?: number;
+      reservationId?: string;
+      message?: string;
+      issues?: Array<{ field: string; message: string }>;
+    } = {},
   ) {
     super(`${status} ${code}`);
     this.name = 'ApiError';
@@ -70,6 +75,7 @@ export async function apiRequest<S extends z.ZodType>(
       retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
       reservationId: body.success ? body.data.reservationId : undefined,
       message: body.success ? body.data.message : undefined,
+      issues: body.success ? body.data.issues : undefined,
     });
   }
 

@@ -9,7 +9,7 @@ import type { Game, Offer, Player } from '../src/api/schemas';
 
 export const T0 = new Date('2026-12-10T12:00:00.000Z');
 
-export const ALICE: Player = { id: '0b1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f', username: 'alice', displayName: 'Alice' };
+export const ALICE: Player = { id: '0b1c2a54-3b1e-4c8a-9d2f-0a1b2c3d4e5f', username: 'alice', displayName: 'Alice', role: 'player' };
 
 export const GAME: Game = {
   id: 'street-kings',

@@ -35,7 +35,7 @@ export interface LiveConnection {
   restart(): void;
 }
 
-const EVENT_TYPES = ['hello', 'resync', 'stock', 'payment'] as const;
+const EVENT_TYPES = ['hello', 'resync', 'stock', 'payment', 'offer'] as const;
 
 export function createLiveConnection(opts: LiveConnectionOptions): LiveConnection {
   const url = opts.url ?? '/api/events';

@@ -59,6 +59,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           }
           return;
         }
+        case 'offer':
+          // A new drop: re-fetch the lists. Which lists it belongs in depends on each list's
+          // filters, so the server sends no data. The previous results stay on screen while
+          // the lists reload (keepPreviousData), so the new card simply appears.
+          void qc.invalidateQueries({ queryKey: queryKeys.offers });
+          return;
         case 'stock':
           liveStock.update(event.data.offerId, {
             available: event.data.available,
