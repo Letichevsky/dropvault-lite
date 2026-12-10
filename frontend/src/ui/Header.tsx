@@ -51,6 +51,12 @@ export function Header() {
               <span className="hidden sm:inline">My purchases</span>
             </NavLink>
           )}
+          {/* Only a shortcut: the server checks the role on every admin request. */}
+          {me.data?.role === 'admin' && (
+            <NavLink to="/admin" className={navClass}>
+              Admin
+            </NavLink>
+          )}
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-4">
           <LiveIndicator />

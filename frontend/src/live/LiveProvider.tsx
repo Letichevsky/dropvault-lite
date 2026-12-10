@@ -31,6 +31,7 @@ export function useLiveStatus(): LiveStatus {
  *  - stock: update exactly one offer in the live stock store (only that card re-renders);
  *  - payment: update that payment's cached status, refresh My purchases once there is an
  *    order.
+ *  - offer: a new drop was created: re-fetch the offer lists.
  * The stream is (re)opened whenever the session changes, so it is bound to the new session.
  */
 export function LiveProvider({ children }: { children: ReactNode }) {

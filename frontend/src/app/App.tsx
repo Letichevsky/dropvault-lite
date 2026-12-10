@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, Link, Outlet, RouterProvider } from 'react-router';
+import { AdminPage } from '../admin/AdminPage';
 import { ApiError } from '../api/client';
 import { LoginPage } from '../auth/LoginPage';
 import { RequireAuth } from '../auth/RequireAuth';
@@ -69,6 +70,14 @@ const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <PurchasesPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/admin',
+        element: (
+          <RequireAuth admin>
+            <AdminPage />
           </RequireAuth>
         ),
       },
