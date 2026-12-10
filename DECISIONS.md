@@ -142,6 +142,10 @@ authenticated and why the amount cannot be tampered with.
   limits, a shared heartbeat, a 15-minute stream lifetime (the client reconnects and the
   session is checked again), slow readers dropped, all streams ended in `preClose`. If the
   `LISTEN` connection drops it reconnects and sends `resync` so clients re-fetch.
+  A new drop (admin page) is a separate `AFTER INSERT` trigger, `NOTIFY offer_created`, sent
+  to every stream as a public `offer` event with only the id: which lists the drop belongs
+  in depends on each client's filters, so clients re-fetch their lists (the old results stay
+  on screen meanwhile) instead of the server guessing.
 - **Trade-off accepted:** no extra infrastructure and exactly the "after commit, every
   instance" semantics, but: `NOTIFY` takes a global lock at commit, which limits very high
   write rates; it does not work through PgBouncer in transaction mode; events sent while an

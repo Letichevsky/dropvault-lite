@@ -278,6 +278,22 @@ in `DECISIONS.md`).
   once; quiet staggered fade-up for newly mounted cards (`motion-safe`, 35 ms steps, capped);
   every select has an inset arrow (`.select-field`).
 
+- **2026-12-10. Admin page (optional item).** A `role` column (`player` | `admin`, CHECK) and a
+  seeded `admin` account. The role is read from the database with the session on every
+  request (a role change applies at once); `/api/admin/*` answers 401 without a session and
+  403 for a player, and the same cookie, throttle and CSRF guard apply. The client uses the
+  role only to show the link and the page, and loads the admin code on demand.
+  Create a drop: zod with the same category rules as the CHECK constraints (readable field
+  messages; the database stays the last line). Images: no uploads; the backend cannot see
+  the frontend's files, so the allowed set is the art already used by that game's offers, a
+  set known to exist and to belong to the game (checked again in the insert transaction).
+  `offers.created_by` records the admin. Orders: one keyset-paginated query over a new
+  `(created_at, id)` index, optional status filter, `refund_required` highlighted.
+  New drops live: the stock trigger fires on UPDATE only, so an `AFTER INSERT` trigger sends
+  `NOTIFY offer_created` (after commit, nothing on rollback, every instance); the hub sends a
+  public `offer` event with the id; clients invalidate their offer lists. No editing or
+  deleting (not a back office).
+
 ## Problems and solutions
 
 - **2026-12-10. TypeScript 7 vs typescript-eslint.** The latest TypeScript is 7.0.2, but
@@ -329,6 +345,11 @@ in `DECISIONS.md`).
 - **2026-12-10. A parameter Postgres could not type.** The first "did you mean" query bound `$2`
   without using it (only "live only" did), and Postgres rejects an untyped unused parameter
   (500). Found by the first test run; the query now binds exactly what it uses.
+
+- **2026-12-10. The admin account on an existing database.** The seed runs only on an empty
+  database, so a volume from before this step has no admin. Not patched with a migration (it
+  would need a password hash in SQL); a fresh start creates it, and the README says to run
+  `docker compose down -v` once.
 
 ## AI mistakes caught
 
@@ -462,3 +483,12 @@ in `DECISIONS.md`).
 - **2026-12-10. Logged-in header overflowed on a 375 px screen** (418 px wide, Log out cut off).
   Claude's earlier narrow-screen check was done logged out only. Fixed and re-checked on
   every page while logged in.
+- **2026-12-10. The header overflowed again, now for the admin** (422 px at 375, Log out cut
+  off): the third link was added without re-checking narrow screens first; found by the
+  browser check. Log out is an icon below `sm` (text kept for screen readers) with tighter
+  spacing; re-measured: the button ends exactly at the content edge.
+- **2026-12-10. Two admin-form defects found by Claude's own tests.** (1) Every image choice had
+  its name read twice ("BMW M3 E46 BMW M3 E46"), because the image's `alt` repeated the
+  caption; the image is now decorative (`alt=""`). (2) A server error for a field the
+  current category hides (an image on a coin pack) was silently dropped; such messages now
+  show as a form-level alert. Both covered by tests and mutation checks.
