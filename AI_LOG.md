@@ -273,3 +273,9 @@ Fifth, I updated AI_REVIEW_SESSION.md in the working folder: removed one off-top
 
 Then run all the tests, merge docs/final into main and push. At the end, check that origin/main on GitHub contains all the docs/final commits and that git status is clean.
 ```
+
+## Prompt 23
+
+```text
+All correct, and you're right about the audit — I mixed it up, thanks for checking the record. I added a final entry to AI_REVIEW_SESSION.md that notes this correction. Commit it as is, don't rewrite it, directly on main as a separate docs commit, and push. This is the last change; after it the project is closed. Check that git status is clean and main matches origin/main.
+```
