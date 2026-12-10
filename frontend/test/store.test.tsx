@@ -15,7 +15,7 @@ import { OffersPage } from '../src/offers/OffersPage';
 import { PaymentReturnPage } from '../src/payments/PaymentReturnPage';
 import { PurchasesPage } from '../src/purchases/PurchasesPage';
 import { ReservationPage } from '../src/reservations/ReservationPage';
-import { ALICE, GAME, makeOffer, mockFetch, mockIntersectionObserver, offerJson, renderApp, T0 } from './storeHarness';
+import { ALICE, deferred, GAME, makeOffer, mockFetch, mockIntersectionObserver, offerJson, renderApp, T0 } from './storeHarness';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -147,16 +147,20 @@ describe('offer list page', () => {
     body: { offers: offers.map(offerJson), nextCursor, serverTime: T0.toISOString() },
   });
 
-  it('shows skeletons that match the page, then the cards; loads the next page by cursor near the end', async () => {
+  it('a slow first load shows skeletons that match the page, then the cards; next page by cursor', async () => {
     const io = mockIntersectionObserver();
     const first = Array.from({ length: 12 }, () => makeOffer());
     const second = [makeOffer({ name: 'Last car' })];
+    const firstPage = deferred<ReturnType<typeof page>>();
     const calls = mockFetch((url) => {
       if (url.pathname !== '/api/offers') return undefined;
-      return url.searchParams.get('cursor') === 'c1' ? page(second, null) : page(first, 'c1');
+      return url.searchParams.get('cursor') === 'c1' ? page(second, null) : firstPage.promise;
     });
     renderApp([{ path: '/offers', element: <OffersPage /> }], { at: '/offers' });
-    expect(screen.getAllByTestId('offer-skeleton')).toHaveLength(12);
+    // Not instantly (no flash for fast answers), but after the delay.
+    expect(screen.queryAllByTestId('offer-skeleton')).toHaveLength(0);
+    expect(await screen.findAllByTestId('offer-skeleton')).toHaveLength(12);
+    firstPage.resolve(page(first, 'c1'));
     expect(await screen.findByText(first[0]!.name)).toBeInTheDocument();
     expect(screen.queryAllByTestId('offer-skeleton')).toHaveLength(0);
 

@@ -43,7 +43,16 @@ export function makeOffer(patch: Partial<Offer> = {}): Offer {
 /** JSON form of an offer as the API sends it. */
 export const offerJson = (o: Offer) => ({ ...o, opensAt: o.opensAt.toISOString() });
 
-export type Handler = (url: URL, init: RequestInit | undefined) => { status: number; body?: unknown } | undefined;
+type Reply = { status: number; body?: unknown } | undefined;
+/** May return a promise, so a test can hold a response back and release it later. */
+export type Handler = (url: URL, init: RequestInit | undefined) => Reply | Promise<Reply>;
+
+/** A promise the test resolves when it wants the response to arrive. */
+export function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
 
 /** fetch stub that routes by URL; unmatched requests fail the test loudly. */
 export function mockFetch(handler: Handler) {
@@ -53,7 +62,7 @@ export function mockFetch(handler: Handler) {
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = new URL(input, 'http://localhost');
       calls.push({ url, init });
-      const r = handler(url, init);
+      const r = await handler(url, init);
       if (!r) throw new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url.pathname}${url.search}`);
       return new Response(r.body === undefined ? null : JSON.stringify(r.body), { status: r.status });
     }),
