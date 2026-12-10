@@ -40,3 +40,15 @@ Sixth, Fastify is ok, and raw SQL without an ORM is ok too. But when you write t
 And about live stock for later: when we get to the optional items, we'll compare polling and SSE, we're not deciding that now.
 Write all these decisions to JOURNAL.md, commit the docs to main and start the first step, chore/setup. When you finish the step, stop and show me what you did before merging.
 ```
+
+## Prompt 3
+
+```text
+Let me review first
+```
+
+## Prompt 4
+
+```text
+All good, commit and merge into main. From the next step on, commit as you go, not everything at the end. Move on to feat/db-schema, and when you finish the step, stop before merging like this time.
+```
