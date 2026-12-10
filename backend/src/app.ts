@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Clock } from './clock.js';
 import type { Config } from './config.js';
-import type { Db } from './db.js';
+import type { Db } from './db/pool.js';
 
 export interface AppDeps {
   config: Config;

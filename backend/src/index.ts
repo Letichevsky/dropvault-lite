@@ -1,7 +1,7 @@
 import { buildApp } from './app.js';
 import { SystemClock } from './clock.js';
 import { loadConfig } from './config.js';
-import { createPool } from './db.js';
+import { createPool } from './db/pool.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
