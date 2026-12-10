@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeClock } from '../../src/clock.js';
-import { createPool, type Db } from '../../src/db/pool.js';
+import { createPool, DEFAULT_POOL_OPTIONS, type Db } from '../../src/db/pool.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createTestDb, testDatabaseUrl } from '../helpers/db.js';
 import { createGame, createOffer, createPlayers, createSessions, offerCounters } from '../helpers/fixtures.js';
@@ -21,7 +21,7 @@ describe('required (HTTP): no oversell under 200 parallel reserve requests', () 
   beforeAll(async () => {
     setupDb = await createTestDb(clock);
     await createGame(setupDb);
-    db = createPool(testDatabaseUrl(), { max: 50, connectionTimeoutMs: 30_000, statementTimeoutMs: 30_000 });
+    db = createPool(testDatabaseUrl(), { ...DEFAULT_POOL_OPTIONS, max: 50, connectionTimeoutMs: 30_000 });
   });
 
   afterAll(async () => {
