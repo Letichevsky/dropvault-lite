@@ -1,0 +1,85 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { apiRequest } from './client';
+import { queryKeys } from './queries';
+import {
+  checkoutSchema,
+  offersPageSchema,
+  paymentSchema,
+  purchasesPageSchema,
+  reservationCreatedSchema,
+  reservationViewSchema,
+} from './schemas';
+
+export const OFFERS_PAGE_SIZE = 12;
+
+/** Offer list pages for one filter combination (the API query string is part of the key). */
+export function useOffers(apiQuery: string) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.offers, apiQuery],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => {
+      const p = new URLSearchParams(apiQuery);
+      p.set('limit', String(OFFERS_PAGE_SIZE));
+      if (pageParam) p.set('cursor', pageParam);
+      return apiRequest(`/offers?${p.toString()}`, offersPageSchema, { signal });
+    },
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+export function useReserve() {
+  return useMutation({
+    mutationFn: ({ offerId, quantity }: { offerId: string; quantity: number }) =>
+      apiRequest(`/offers/${offerId}/reservations`, reservationCreatedSchema, { method: 'POST', body: { quantity } }),
+  });
+}
+
+export function useReservation(id: string) {
+  return useQuery({
+    queryKey: queryKeys.reservation(id),
+    queryFn: ({ signal }) => apiRequest(`/reservations/${id}`, reservationViewSchema, { signal }).then((r) => r.reservation),
+  });
+}
+
+export function useCheckout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reservationId: string) =>
+      apiRequest(`/reservations/${reservationId}/checkout`, checkoutSchema, { method: 'POST' }),
+    onSettled: (_data, _err, reservationId) => qc.invalidateQueries({ queryKey: queryKeys.reservation(reservationId) }),
+  });
+}
+
+/** How long the payment page keeps polling as a fallback to the live stream. */
+export const PAYMENT_POLL_MS = 3_000;
+export const PAYMENT_POLL_FOR_MS = 2 * 60_000;
+
+/**
+ * A payment's status, as set by the webhook. Live `payment` events update it immediately;
+ * while it is still open, it is also polled for a while in case the stream is down.
+ */
+export function usePayment(id: string) {
+  const startedAt = useRef(Date.now());
+  return useQuery({
+    queryKey: queryKeys.payment(id),
+    queryFn: ({ signal }) => apiRequest(`/payments/${id}`, paymentSchema, { signal }).then((r) => r.payment),
+    refetchInterval: (query) => {
+      const p = query.state.data;
+      const open = !p || p.status === 'pending' || (p.status === 'succeeded' && !p.order);
+      return open && Date.now() - startedAt.current < PAYMENT_POLL_FOR_MS ? PAYMENT_POLL_MS : false;
+    },
+  });
+}
+
+export function usePurchases() {
+  return useInfiniteQuery({
+    queryKey: queryKeys.purchases,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      apiRequest(`/me/purchases?limit=20${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`, purchasesPageSchema, {
+        signal,
+      }),
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}

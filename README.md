@@ -23,6 +23,33 @@ the moment of seeding, so a fresh demo needs a fresh database:
 docker compose down -v
 ```
 
+### Demo tips
+
+- Some drops open 2-15 minutes after the first start, so one opens during a demo.
+- For a demo of an expiring reservation, shorten the window (default 5 minutes):
+  `RESERVATION_TTL_MINUTES=1 docker compose up --build`
+- The pay page has a third button, "Pay (deliver webhook twice, demo)", which sends the same
+  webhook twice: the store still creates one order.
+
+#### Sold out, and a payment that arrives after a resale (`refund_required`)
+
+Legends Garage has one rare car with a single unit, **Porsche 911 901**, live from the start.
+Two players need separate sessions, so use two browser profiles or a normal and a private
+window.
+
+1. Start fresh with a 1-minute reservation window:
+   `docker compose down -v`, then `RESERVATION_TTL_MINUTES=1 docker compose up --build`.
+2. Window A: log in as `alice`, search "911 901", click **Reserve**, then **Pay now**. On the
+   MockPay page, do not click anything yet.
+3. Wait about a minute: Alice's reservation expires (the reservation page says so) and the
+   unit goes back to stock; the card shows "1 of 1 left" again.
+4. Window B: log in as `bob`, search "911 901", click **Reserve**. Everyone now sees
+   **Sold out** on that card.
+5. Back in window A, on the still-open MockPay page, click **Pay (succeed)**. The payment
+   arrives after Alice's reservation ended and the unit is already Bob's, so the store does
+   not oversell: the return page says "Paid, but the drop sold out", and My purchases lists
+   the order as **Refund required**. Bob's reservation is untouched.
+
 ## Test logins
 
 | Username | Password |

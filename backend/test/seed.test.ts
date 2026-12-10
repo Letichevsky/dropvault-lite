@@ -23,7 +23,7 @@ describe('seed', () => {
     expect(await seedIfEmpty(db, clock)).toBe(true);
     expect(await seedIfEmpty(db, clock)).toBe(false);
     const { rows } = await db.query<{ count: string }>('SELECT count(*) FROM offers');
-    expect(Number(rows[0]!.count)).toBe(40);
+    expect(Number(rows[0]!.count)).toBe(41);
   });
 
   it('covers 2 games and all 3 categories in each game', async () => {
@@ -75,6 +75,14 @@ describe('seed', () => {
       `SELECT game_id, count(*)::int AS n FROM offers WHERE category = 'bundle' AND coins IS NOT NULL GROUP BY game_id`,
     );
     expect(bonus.rows.map((r) => r.n)).toEqual([3, 3]);
+  });
+
+  it('has exactly one live single-unit offer for the sold-out / refund demo', async () => {
+    const { rows } = await db.query<{ name: string }>(
+      `SELECT name FROM offers WHERE stock = 1 AND opens_at <= $1`,
+      [T0],
+    );
+    expect(rows).toEqual([{ name: 'Porsche 911 901' }]);
   });
 
   it('starts every offer with nothing reserved or sold', async () => {

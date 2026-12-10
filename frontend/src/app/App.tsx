@@ -2,6 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, Link, Outlet, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
 import { LoginPage } from '../auth/LoginPage';
+import { RequireAuth } from '../auth/RequireAuth';
+import { OffersPage } from '../offers/OffersPage';
+import { PaymentReturnPage } from '../payments/PaymentReturnPage';
+import { PurchasesPage } from '../purchases/PurchasesPage';
+import { ReservationPage } from '../reservations/ReservationPage';
 import { LiveProvider } from '../live/LiveProvider';
 import { HomePage } from '../pages/HomePage';
 import { Header } from '../ui/Header';
@@ -40,7 +45,33 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: '/', element: <HomePage /> },
+      { path: '/offers', element: <OffersPage /> },
       { path: '/login', element: <LoginPage /> },
+      {
+        path: '/reservations/:id',
+        element: (
+          <RequireAuth>
+            <ReservationPage />
+          </RequireAuth>
+        ),
+      },
+      // The provider's return URL (APP_ORIGIN/checkout/return).
+      {
+        path: '/checkout/return',
+        element: (
+          <RequireAuth>
+            <PaymentReturnPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/purchases',
+        element: (
+          <RequireAuth>
+            <PurchasesPage />
+          </RequireAuth>
+        ),
+      },
       { path: '*', element: <NotFound /> },
     ],
   },
