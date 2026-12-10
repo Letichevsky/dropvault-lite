@@ -26,6 +26,11 @@ services:
       RESERVATION_TTL_MINUTES: "5"
       # Empty: images are served by the frontend. Set to a CDN origin to serve them from there.
       ASSETS_BASE_URL: ""
+      # Browser-facing origins: the store (CSRF check, payment return URL) and the provider.
+      APP_ORIGIN: http://localhost:8080
+      PROVIDER_PUBLIC_URL: http://localhost:4000
+      # Local Docker is plain HTTP; in production this must be "true".
+      COOKIE_SECURE: "false"
     ports:
       - "3000:3000"
     depends_on:
