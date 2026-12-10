@@ -95,6 +95,8 @@ export function registerOfferRoutes(app: FastifyInstance, deps: { db: Db; clock:
         status: o.opensAt.getTime() > now.getTime() ? 'upcoming' : o.available > 0 ? 'live' : 'sold_out',
       })),
       nextCursor: page.nextCursor ? encodeOfferCursor(page.nextCursor) : null,
+      // "similar": no name contained the search, these are the closest ("did you mean").
+      match: page.match,
       serverTime: now,
     };
   });

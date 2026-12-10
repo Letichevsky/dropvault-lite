@@ -20,7 +20,14 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  { files: ['**/*.ts'], rules: clockRule },
+  {
+    files: ['**/*.ts'],
+    rules: {
+      ...clockRule,
+      // A leading underscore marks a value that is intentionally unused (e.g. omitted by destructuring).
+      '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^_', argsIgnorePattern: '^_' }],
+    },
+  },
   // The only place allowed to read the real system time.
   { files: ['src/clock.ts'], rules: { 'no-restricted-syntax': 'off' } },
 );
