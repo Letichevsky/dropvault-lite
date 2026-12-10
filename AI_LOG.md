@@ -2,6 +2,11 @@
 
 Every prompt given to Claude Code, word for word and in order.
 
+> **About the language.** Vlad wrote these prompts in Russian. A separate Claude session
+> translated them into English (see [AI_REVIEW_SESSION.md](AI_REVIEW_SESSION.md)); the texts
+> below are exactly what Claude Code received. Checked at the end against the session
+> transcript: 22 prompts, verbatim, in order.
+
 ---
 
 ## Prompt 0
