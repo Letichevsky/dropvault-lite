@@ -15,13 +15,24 @@ under parallel requests.
 - **Choice:** counters `reserved` and `sold` on the offer row, three layers deep
   (`backend/src/reservations/service.ts`):
   1. `SELECT ... FOR UPDATE` on the offer row: every writer of one offer queues here.
-  2. One statement takes the units and creates the reservation:
-     `WITH taken AS (UPDATE offers SET reserved = reserved + q WHERE ... AND stock - sold - reserved >= q RETURNING id) INSERT INTO reservations ... SELECT ... FROM taken`.
-     It takes all `q` units or none (all-or-nothing); if no row matches, nothing is inserted.
+  2. One conditional statement takes the units (`takeUnits` in `src/inventory/stock.ts`):
+     `UPDATE offers SET reserved = reserved + q WHERE id = ... AND opens_at <= now AND stock - sold - reserved >= q`.
+     It takes all `q` units or none (all-or-nothing). The reservation row is inserted in the
+     same transaction right after; if either fails, both are rolled back.
   3. `CHECK (sold + reserved <= stock)`, `reserved >= 0`, `sold >= 0` in the schema: a
      buggy query cannot commit oversold stock, the transaction fails instead.
   A partial unique index allows one active reservation per player per offer (no hoarding,
   a double click holds units once).
+  **Per-player limit** (optional item): at most 3 units of one offer per player, counting
+  the active reservation and confirmed orders (`src/inventory/limits.ts`). It is counted
+  inside the same transaction, after the offer lock, so two parallel requests of one player
+  are serialized and the second sees the first one's units; a check before the lock would
+  let both pass. `refund_required` orders do not count (the player got no units). A late
+  payment applies the same rule under the same lock: if the player meanwhile reserved or
+  bought again and these units would go over 3, the order is `refund_required`, exactly
+  like a late payment for resold units. Proof: parallel reserves, and parallel late
+  webhooks of the same player (8 players x 2 payments of 2 units: exactly 8 confirmed, 8
+  refund_required, nobody above 3); without the offer lock that test fails.
   Proof: 200 parallel reservations from 200 players on 20 units give exactly 20 successes
   and 180 `SOLD_OUT` (`test/required/no-oversell.test.ts`, 50 real DB connections). With
   the stock condition removed, the CHECK constraint still stopped the oversell.

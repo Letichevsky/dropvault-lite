@@ -25,6 +25,13 @@ docker compose down -v
 
 ### Demo tips
 
+- The home page is a storefront: the two games, "Live now" (the freshest open drops),
+  "Opening soon" (the nearest, with countdowns), then All drops. "Live now" shows only
+  drops that can still be bought; the full list keeps sold-out ones.
+- A reservation shows up on its card ("Your reservation: N", time left, Pay now), at the top
+  of My purchases, and as a counter in the header. Each player can own at most 3 units of
+  one drop: after buying 2, the card offers only 1 more.
+
 - Some drops open 2-15 minutes after the first start, so one opens during a demo.
 - For a demo of an expiring reservation, shorten the window (default 5 minutes):
   `RESERVATION_TTL_MINUTES=1 docker compose up --build`
@@ -78,11 +85,12 @@ The admin account is created by the seed, so a database from before it existed n
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/offers` | Offer list: `q`, `game`, `category`, `opensFrom`, `opensTo`, `live`, `limit`, `cursor` |
+| `GET /api/offers` | Offer list: `q`, `game`, `category`, `opensFrom`, `opensTo`, `live` or `upcoming`, `inStock`, `limit`, `cursor` |
 | `GET /api/games` | Games for the filter |
 | `GET /api/events` | Live updates (SSE): free stock for everyone, payment status for the logged-in player |
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Session |
-| `POST /api/offers/:id/reservations` | Reserve 1-3 units |
+| `POST /api/offers/:id/reservations` | Reserve 1-3 units; at most 3 units of one drop per player in total (`409 LIMIT_REACHED` with `remaining`) |
+| `GET /api/me/reservations` | My active reservations, and units I own per drop (for the limit) |
 | `POST /api/reservations/:id/checkout` | Get the signed pay link |
 | `GET /api/payments/:id` | Payment status (set only by the webhook) |
 | `GET /api/me/purchases` | My purchases |

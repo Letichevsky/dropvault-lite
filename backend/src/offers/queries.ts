@@ -30,7 +30,10 @@ export interface OfferFilters {
   category?: Category;
   opensFrom?: Date;
   opensTo?: Date;
-  liveOnly?: boolean;
+  /** Only drops that are open now, or only those not open yet. Default: both. */
+  when?: 'live' | 'upcoming';
+  /** Only drops with free units right now (the home page's "Live now" shelf). */
+  inStock?: boolean;
 }
 
 export interface OfferCursor {
@@ -89,6 +92,8 @@ function filterConditions(filters: OfferFilters, bind: (v: unknown) => string): 
   if (filters.category) where.push(`o.category = ${bind(filters.category)}`);
   if (filters.opensFrom) where.push(`o.opens_at >= ${bind(filters.opensFrom)}`);
   if (filters.opensTo) where.push(`o.opens_at <= ${bind(filters.opensTo)}`);
+  // The same free-stock expression the list shows (needs the EXPIRED_UNRELEASED join).
+  if (filters.inStock) where.push(`${AVAILABLE} > 0`);
   return where;
 }
 
@@ -139,7 +144,8 @@ async function similarOffers(
   const params: unknown[] = [input.now];
   const bind = (value: unknown) => `$${params.push(value)}`;
   const where = filterConditions(input.filters, bind);
-  if (input.filters.liveOnly) where.push('o.opens_at <= $1');
+  if (input.filters.when === 'live') where.push('o.opens_at <= $1');
+  if (input.filters.when === 'upcoming') where.push('o.opens_at > $1');
   const q = `${bind(input.search)}::text`;
   where.push(`${q} <% o.name`);
   return withTransaction(db, async (tx) => {
@@ -197,8 +203,10 @@ export async function listOffers(
 
   // Fetch one extra row to know whether there is a next page, without a COUNT(*).
   let rows: Array<OfferRow & { segment: Segment }> = [];
-  if (!cursor || cursor.segment === 0) rows = await segment(0, limit + 1);
-  if (rows.length <= limit && !filters.liveOnly) {
+  // "live" reads only segment 0, "upcoming" only segment 1 (a cursor from the other segment
+  // can then only be forged and yields an empty page).
+  if (filters.when !== 'upcoming' && (!cursor || cursor.segment === 0)) rows = await segment(0, limit + 1);
+  if (rows.length <= limit && filters.when !== 'live') {
     rows = rows.concat(await segment(1, limit + 1 - rows.length));
   }
 

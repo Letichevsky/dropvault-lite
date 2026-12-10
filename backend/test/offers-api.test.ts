@@ -123,6 +123,48 @@ describe('offer list API', () => {
       expect((await walk({ limit: '10' }))[0]).toBe('Soon');
     });
 
+    it('upcoming only: soonest first, paged, never a live drop (the home page shelf)', async () => {
+      expect(await walk({ upcoming: 'true', limit: '2' })).toEqual(['Soon', 'Later', 'Tomorrow']);
+      expect(await walk({ live: 'true', limit: '2' })).toEqual(['Live new', 'Live mid', 'Live old']);
+      // A drop that opens while the player scrolls: the frozen time keeps the list stable.
+      let first = true;
+      const names = await walk({ upcoming: 'true', limit: '1' }, () => {
+        if (first) clock.advanceMinutes(3);
+        first = false;
+      });
+      expect(names).toEqual(['Soon', 'Later', 'Tomorrow']);
+      // A fresh list uses the new time: "Soon" has opened and left the shelf.
+      expect(await walk({ upcoming: 'true', limit: '10' })).toEqual(['Later', 'Tomorrow']);
+    });
+
+    it('in stock only: no sold-out drops (the home "Live now" shelf); counts expired holds as free', async () => {
+      const soldOut = await offer('Live sold out', min(-1));
+      await db.query('UPDATE offers SET sold = stock WHERE id = $1', [soldOut]);
+      // Every unit held by a reservation whose window has ended (not swept yet): still for sale.
+      const held = await offer('Live held by an ended reservation', min(-2), { stock: 2 });
+      await db.query('UPDATE offers SET reserved = 2 WHERE id = $1', [held]);
+      await db.query(
+        `INSERT INTO reservations (offer_id, player_id, quantity, status, created_at, expires_at)
+         VALUES ($1, $2, 2, 'active', $3, $4)`,
+        [held, player, min(-6), min(-1)],
+      );
+      expect(await walk({ live: 'true', limit: '10' })).toContain('Live sold out');
+      expect(await walk({ live: 'true', inStock: 'true', limit: '2' })).toEqual([
+        'Live held by an ended reservation',
+        'Live new',
+        'Live mid',
+        'Live old',
+      ]);
+      expect((await list({ inStock: 'maybe' })).res.statusCode).toBe(400);
+    });
+
+    it('live and upcoming together are rejected', async () => {
+      const { res } = await list({ live: 'true', upcoming: 'true' });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ error: 'INVALID_QUERY', issues: [{ field: 'upcoming' }] });
+      expect((await list({ upcoming: 'yes' })).res.statusCode).toBe(400);
+    });
+
     it('rejects a page size above the maximum and a forged cursor', async () => {
       expect((await list({ limit: '31' })).res.statusCode).toBe(400);
       expect((await list({ cursor: 'garbage' })).res.json()).toEqual({ error: 'INVALID_CURSOR' });
@@ -228,6 +270,7 @@ describe('offer list API', () => {
     it('keeps the other filters in suggestions', async () => {
       expect((await search({ q: 'skylin', game: 'alpha' })).names).toEqual([]);
       expect((await search({ q: 'porshe', live: 'true' })).names.sort()).toEqual(['Porsche 911 930', 'Porsche 911 992']);
+      expect((await search({ q: 'porshe', upcoming: 'true' })).names).toEqual([]);
     });
 
     it('unrelated input gets no suggestions', async () => {

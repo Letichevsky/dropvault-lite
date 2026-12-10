@@ -155,3 +155,82 @@ export async function listPlayerPurchases(
     hasMore: rows.length > input.limit,
   };
 }
+
+export interface ActiveReservation {
+  id: string;
+  offerId: string;
+  offerName: string;
+  category: string;
+  /** Root-relative path as stored; the route turns it into a public URL. */
+  imagePath: string | null;
+  gameName: string;
+  quantity: number;
+  amountCents: number;
+  coins: number | null;
+  expiresAt: Date;
+}
+
+/** Upper bound of the active reservations list; a player has at most one per offer. */
+export const ACTIVE_RESERVATIONS_LIMIT = 100;
+
+/**
+ * The player's reservations that still hold units (window not over), soonest to end first.
+ * An active row whose window has ended (not swept yet) is left out: it holds nothing.
+ * Uses reservations_player_idx; bounded, since there is at most one per offer.
+ */
+export async function listActiveReservations(
+  db: Db,
+  input: { playerId: string; now: Date },
+): Promise<ActiveReservation[]> {
+  const { rows } = await db.query<{
+    id: string;
+    offer_id: string;
+    offer_name: string;
+    category: string;
+    image_url: string | null;
+    game_name: string;
+    quantity: number;
+    price_cents: number;
+    coins: number | null;
+    expires_at: Date;
+  }>(
+    `SELECT r.id, r.offer_id, f.name AS offer_name, f.category, f.image_url, g.name AS game_name,
+            r.quantity, f.price_cents, f.coins, r.expires_at
+       FROM reservations r
+       JOIN offers f ON f.id = r.offer_id
+       JOIN games g ON g.id = f.game_id
+      WHERE r.player_id = $1 AND r.status = 'active' AND r.expires_at > $2
+      ORDER BY r.expires_at, r.id
+      LIMIT $3`,
+    [input.playerId, input.now, ACTIVE_RESERVATIONS_LIMIT],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    offerId: r.offer_id,
+    offerName: r.offer_name,
+    category: r.category,
+    imagePath: r.image_url,
+    gameName: r.game_name,
+    quantity: r.quantity,
+    // The same amount checkout fixes on the payment (price x quantity, from the server).
+    amountCents: r.price_cents * r.quantity,
+    coins: r.coins,
+    expiresAt: r.expires_at,
+  }));
+}
+
+/**
+ * Units the player owns per offer (confirmed orders), for offers that still have units to
+ * sell: the client caps its quantity picker with it. At most one row per offer.
+ */
+export async function listOwnedUnits(db: Db, playerId: string): Promise<Array<{ offerId: string; units: number }>> {
+  const { rows } = await db.query<{ offer_id: string; units: number }>(
+    `SELECT o.offer_id, sum(o.quantity)::int AS units
+       FROM orders o
+       JOIN offers f ON f.id = o.offer_id
+      WHERE o.player_id = $1 AND o.status = 'confirmed' AND f.sold < f.stock
+      GROUP BY o.offer_id`,
+    [playerId],
+  );
+  return rows.map((r) => ({ offerId: r.offer_id, units: r.units }));
+}

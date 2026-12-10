@@ -25,12 +25,18 @@ const offersQuery = z
     opensFrom: z.preprocess(emptyToUndefined, z.iso.datetime({ offset: true }).optional()),
     opensTo: z.preprocess(emptyToUndefined, z.iso.datetime({ offset: true }).optional()),
     live: z.enum(['true', 'false']).optional(),
+    upcoming: z.enum(['true', 'false']).optional(),
+    inStock: z.enum(['true', 'false']).optional(),
     limit: z.coerce.number().int().min(1).max(OFFERS_PAGE_MAX).default(OFFERS_PAGE_DEFAULT),
     cursor: z.string().max(300).optional(),
   })
   .refine((q) => !q.opensFrom || !q.opensTo || new Date(q.opensFrom) <= new Date(q.opensTo), {
     message: 'opensFrom must not be after opensTo',
     path: ['opensFrom'],
+  })
+  .refine((q) => !(q.live === 'true' && q.upcoming === 'true'), {
+    message: 'live and upcoming exclude each other',
+    path: ['upcoming'],
   });
 
 // The cursor is opaque to the client: base64url JSON. It only steers pagination, so a
@@ -83,7 +89,8 @@ export function registerOfferRoutes(app: FastifyInstance, deps: { db: Db; clock:
         category: q.category,
         opensFrom: q.opensFrom ? new Date(q.opensFrom) : undefined,
         opensTo: q.opensTo ? new Date(q.opensTo) : undefined,
-        liveOnly: q.live === 'true',
+        when: q.live === 'true' ? 'live' : q.upcoming === 'true' ? 'upcoming' : undefined,
+        inStock: q.inStock === 'true',
       },
     });
 

@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import type { ReservationView } from '../api/schemas';
-import { useCheckout, useReservation } from '../api/store';
+import { useReservation } from '../api/store';
 import { formatDuration, useHasPassed, useSecondsLeft } from '../lib/ticker';
 import { errorMessage } from '../ui/errors';
+import { PayButton } from './PayButton';
 
 /** Large countdown; digits hidden from screen readers (they get the static deadline). */
 function TimeLeft({ expiresAt }: { expiresAt: Date }) {
@@ -36,20 +37,7 @@ function Notice({ tone, children }: { tone: 'info' | 'ok' | 'warn' | 'error'; ch
 }
 
 function ActiveReservation({ r }: { r: ReservationView }) {
-  const checkout = useCheckout();
   const payment = r.payment;
-
-  async function pay() {
-    try {
-      const { payUrl } = await checkout.mutateAsync(r.id);
-      // Leave for the provider's signed pay page. Coming back proves nothing by itself: the
-      // purchase counts only when the provider's webhook confirms it.
-      window.location.assign(payUrl);
-    } catch {
-      // shown below from checkout.error
-    }
-  }
-
   const label = !payment ? 'Pay now' : payment.status === 'failed' ? 'Try paying again' : 'Open the payment page again';
 
   return (
@@ -64,19 +52,12 @@ function ActiveReservation({ r }: { r: ReservationView }) {
       )}
       {payment?.status === 'succeeded' && <Notice tone="ok">Payment received. Confirming your purchase…</Notice>}
       {payment?.status !== 'succeeded' && (
-        <button
-          type="button"
-          onClick={pay}
-          disabled={checkout.isPending}
+        <PayButton
+          reservationId={r.id}
+          label={label}
+          pendingLabel="Opening the payment page…"
           className="h-12 rounded-lg bg-accent-500 font-semibold text-ink-950 hover:bg-accent-400 disabled:opacity-50"
-        >
-          {checkout.isPending ? 'Opening the payment page…' : label}
-        </button>
-      )}
-      {checkout.isError && (
-        <p role="alert" className="text-sm text-danger-400">
-          {errorMessage(checkout.error)}
-        </p>
+        />
       )}
     </div>
   );
