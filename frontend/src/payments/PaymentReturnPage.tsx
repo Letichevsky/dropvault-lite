@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PAYMENT_POLL_FOR_MS, usePayment } from '../api/store';
 import { errorMessage } from '../ui/errors';
+import { REFUND_TEXT, REFUND_TITLE } from './refundText';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,11 +50,8 @@ function PaymentStatus({ paymentId, reported }: { paymentId: string; reported: s
   }
   if (p?.order?.status === 'refund_required') {
     return (
-      <Panel tone="warn" title="Paid, but the drop sold out">
-        <p>
-          Your payment arrived after your reservation had expired, and the units had been sold in the meantime. You get no
-          items for it, and a refund is due. It is listed in My purchases as “refund required”.
-        </p>
+      <Panel tone="warn" title={REFUND_TITLE}>
+        <p>{REFUND_TEXT}</p>
         <Link to="/purchases" className="text-accent-400 underline">
           See My purchases
         </Link>

@@ -64,7 +64,7 @@ window.
    **Sold out** on that card.
 5. Back in window A, on the still-open MockPay page, click **Pay (succeed)**. The payment
    arrives after Alice's reservation ended and the unit is already Bob's, so the store does
-   not oversell: the return page says "Paid, but the drop sold out", and My purchases lists
+   not oversell: the return page says "Paid, but no units for this payment", and My purchases lists
    the order as **Refund required**. Bob's reservation is untouched.
 
 ## Test logins

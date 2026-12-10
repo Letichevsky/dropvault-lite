@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ActiveReservation, Purchase } from '../api/schemas';
 import { usePurchases } from '../api/store';
 import { useInfiniteScroll } from '../offers/useInfiniteScroll';
+import { REFUND_SHORT } from '../payments/refundText';
 import { PayButton } from '../reservations/PayButton';
 import { useActiveReservations } from '../reservations/myReservations';
 import { Countdown } from '../ui/Countdown';
@@ -86,7 +87,7 @@ function PurchaseRow({ p }: { p: Purchase }) {
       ) : (
         <span
           className="rounded-full bg-warn-400/15 px-3 py-1 text-xs font-semibold text-warn-400"
-          title="Paid after the reservation expired and the units were sold: a refund is due."
+          title={REFUND_SHORT}
         >
           Refund required
         </span>
