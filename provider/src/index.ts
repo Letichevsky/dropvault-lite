@@ -12,6 +12,7 @@ async function main(): Promise<void> {
       // Fire and forget, like a real provider; the browser is redirected without waiting.
       const delivery = deliverWebhook(event, {
         url: config.merchantWebhookUrl,
+        secret: config.secret,
         maxAttempts: config.webhookMaxAttempts,
         baseDelayMs: config.webhookBaseDelayMs,
         log: (msg, data) => app.log.info(data, msg),

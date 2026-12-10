@@ -23,6 +23,13 @@ const envSchema = z.object({
   APP_ORIGIN: z.url().default('http://localhost:8080'),
   // Public URL of the payment provider's pay page, as the browser sees it.
   PROVIDER_PUBLIC_URL: z.url().default('http://localhost:4000'),
+  // Shared secret with the payment provider: signs pay links and authenticates webhooks.
+  // Required, no default: the app must not start with webhooks unauthenticated.
+  PAYMENT_PROVIDER_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  // Webhooks signed longer ago (or further ahead) than this are refused as replays.
+  WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
+  // How long a signed pay link stays valid at the provider.
+  PAY_LINK_TTL_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(60),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
   // Secure cookies need HTTPS. Local Docker runs plain HTTP, so it is off by default;
   // in production it must be on.
@@ -47,6 +54,9 @@ export interface Config {
   assetsBaseUrl: string;
   appOrigin: string;
   providerPublicUrl: string;
+  paymentProviderSecret: string;
+  webhookToleranceSeconds: number;
+  payLinkTtlMinutes: number;
   sessionTtlHours: number;
   cookieSecure: boolean;
   loginThrottle: { maxPerUsername: number; maxPerIp: number; windowMinutes: number };
@@ -73,6 +83,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     assetsBaseUrl: e.ASSETS_BASE_URL,
     appOrigin: new URL(e.APP_ORIGIN).origin,
     providerPublicUrl: e.PROVIDER_PUBLIC_URL.replace(/\/+$/, ''),
+    paymentProviderSecret: e.PAYMENT_PROVIDER_SECRET,
+    webhookToleranceSeconds: e.WEBHOOK_TOLERANCE_SECONDS,
+    payLinkTtlMinutes: e.PAY_LINK_TTL_MINUTES,
     sessionTtlHours: e.SESSION_TTL_HOURS,
     cookieSecure: e.COOKIE_SECURE === 'true',
     loginThrottle: {

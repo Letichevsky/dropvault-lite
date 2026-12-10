@@ -1,6 +1,7 @@
 import type { Clock } from '../clock.js';
 import type { Db } from '../db/pool.js';
 import { CheckoutError } from './errors.js';
+import { isUuid } from '../validation.js';
 
 /*
  * Payment model: one payment intent per reservation (the Stripe PaymentIntent pattern).
@@ -25,8 +26,6 @@ export interface Checkout {
   quantity: number;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Returns the payment intent for the player's active reservation, creating it on first
  * call. Calling it again (retry after a failed attempt, double click, page reload)
@@ -37,7 +36,7 @@ export async function startCheckout(
   input: { reservationId: string; playerId: string },
 ): Promise<Checkout> {
   const { reservationId, playerId } = input;
-  if (!UUID_RE.test(reservationId)) throw new CheckoutError('RESERVATION_NOT_FOUND');
+  if (!isUuid(reservationId)) throw new CheckoutError('RESERVATION_NOT_FOUND');
   const now = deps.clock.now();
 
   // C1. Read the reservation, scoped to the player: another player's reservation is
@@ -69,27 +68,31 @@ export async function startCheckout(
   // for one reservation cannot create two intents. If another transaction is inserting the
   // same reservation, this one waits for it to commit and then does nothing. DO NOTHING
   // (rather than a no-op DO UPDATE) writes nothing and locks nothing on a retry.
-  const amountCents = r.price_cents * r.quantity;
-  type PaymentRow = { id: string; status: 'pending' | 'failed' | 'succeeded' };
+  // The amount is fixed when the intent is created; a retry returns the stored amount, never
+  // one recalculated from the offer's current price.
+  type PaymentRow = { id: string; status: 'pending' | 'failed' | 'succeeded'; amount_cents: number };
   const created = await deps.db.query<PaymentRow>(
     `INSERT INTO payments (reservation_id, player_id, amount_cents, status, created_at, updated_at)
      VALUES ($1, $2, $3, 'pending', $4, $4)
      ON CONFLICT (reservation_id) DO NOTHING
-     RETURNING id, status`,
-    [reservationId, playerId, amountCents, now],
+     RETURNING id, status, amount_cents`,
+    [reservationId, playerId, r.price_cents * r.quantity, now],
   );
   // C3. Only on retry: read the existing intent (committed by now, see C2).
   const payment =
     created.rows[0] ??
-    (await deps.db.query<PaymentRow>('SELECT id, status FROM payments WHERE reservation_id = $1', [reservationId]))
-      .rows[0];
+    (
+      await deps.db.query<PaymentRow>('SELECT id, status, amount_cents FROM payments WHERE reservation_id = $1', [
+        reservationId,
+      ])
+    ).rows[0];
   const p = payment!;
   if (p.status === 'succeeded') throw new CheckoutError('ALREADY_PAID');
 
   return {
     paymentId: p.id,
     reservationId,
-    amountCents,
+    amountCents: p.amount_cents,
     status: p.status,
     expiresAt: r.expires_at,
     offerName: r.offer_name,

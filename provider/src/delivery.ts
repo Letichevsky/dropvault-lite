@@ -1,3 +1,5 @@
+import { signWebhook } from './signing.js';
+
 /*
  * Webhook delivery with at-least-once semantics, like a real payment provider:
  *  - the same event (same event_id) is retried until the merchant answers 2xx;
@@ -10,10 +12,15 @@ export interface WebhookEvent {
   event_id: string;
   payment_id: string;
   status: 'succeeded' | 'failed';
+  /** The amount actually charged, taken from the signed pay link. */
+  amount_cents: number;
 }
 
 export interface DeliveryOptions {
   url: string;
+  /** Signs every attempt (fresh timestamp each time, like real providers). */
+  secret: string;
+  now?: () => Date;
   maxAttempts: number;
   baseDelayMs: number;
   fetch?: typeof fetch;
@@ -34,13 +41,16 @@ export async function deliverWebhook(event: WebhookEvent, options: DeliveryOptio
   const doFetch = options.fetch ?? fetch;
   const sleep = options.sleep ?? realSleep;
   const log = options.log ?? (() => undefined);
+  const now = options.now ?? (() => new Date());
+  const body = JSON.stringify(event);
 
   for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
     try {
+      const timestamp = Math.floor(now().getTime() / 1000);
       const res = await doFetch(options.url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(event),
+        headers: { 'content-type': 'application/json', 'x-signature': signWebhook(options.secret, timestamp, body) },
+        body,
         signal: AbortSignal.timeout(options.attemptTimeoutMs ?? 5_000),
       });
       if (res.ok) {

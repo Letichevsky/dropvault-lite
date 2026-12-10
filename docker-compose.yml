@@ -1,5 +1,10 @@
 # Local-only setup. The credentials below are local development values for a
 # throwaway container, not secrets; nothing here talks to external services.
+
+# Shared by the store and the mock provider: signs pay links and webhooks (HMAC-SHA256).
+# A fixed development value so the demo runs with no setup; in production it would come
+# from a secret store and never be committed.
+x-payment-secret: &payment-secret dev-only-dropvault-payment-secret-0123456789
 services:
   db:
     image: postgres:16-alpine
@@ -31,6 +36,7 @@ services:
       PROVIDER_PUBLIC_URL: http://localhost:4000
       # Local Docker is plain HTTP; in production this must be "true".
       COOKIE_SECURE: "false"
+      PAYMENT_PROVIDER_SECRET: *payment-secret
     ports:
       - "3000:3000"
     depends_on:
@@ -47,6 +53,7 @@ services:
       MERCHANT_WEBHOOK_URL: http://backend:3000/api/webhooks/payments
       # The store's frontend; browser redirects after payment may only go there.
       ALLOWED_RETURN_ORIGINS: http://localhost:8080
+      PAYMENT_PROVIDER_SECRET: *payment-secret
     ports:
       - "4000:4000"
     depends_on:

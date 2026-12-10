@@ -40,7 +40,14 @@ export function formatAmount(amountCents: number): string {
   return `$${(amountCents / 100).toFixed(2)}`;
 }
 
-export function payPage(p: { paymentId: string; amountCents: number; description: string; returnUrl: string }): string {
+export function payPage(p: {
+  paymentId: string;
+  amountCents: number;
+  description: string;
+  returnUrl: string;
+  expires: number;
+  sig: string;
+}): string {
   const hidden = (name: string, value: string) =>
     `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
   return layout(
@@ -50,7 +57,11 @@ export function payPage(p: { paymentId: string; amountCents: number; description
 <p>${escapeHtml(p.description)}</p>
 <div class="amount">${formatAmount(p.amountCents)}</div>
 <form method="post" action="/pay/${escapeHtml(p.paymentId)}">
+  ${hidden('amount_cents', String(p.amountCents))}
+  ${hidden('description', p.description)}
   ${hidden('return_url', p.returnUrl)}
+  ${hidden('expires', String(p.expires))}
+  ${hidden('sig', p.sig)}
   <div class="buttons">
     <button class="ok" type="submit" name="outcome" value="succeeded">Pay (succeed)</button>
     <button class="fail" type="submit" name="outcome" value="failed">Decline (fail)</button>

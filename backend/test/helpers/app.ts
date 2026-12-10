@@ -3,6 +3,7 @@ import { buildApp } from '../../src/app.js';
 import type { Clock } from '../../src/clock.js';
 import { loadConfig } from '../../src/config.js';
 import type { Db } from '../../src/db/pool.js';
+import { TEST_PAYMENT_SECRET } from './webhook.js';
 
 export interface LogLine {
   level: number;
@@ -18,7 +19,7 @@ export function buildTestApp(
 ): { app: FastifyInstance; logs: LogLine[] } {
   const logs: LogLine[] = [];
   const app = buildApp({
-    config: loadConfig({ DATABASE_URL: 'postgres://unused', ...env }),
+    config: loadConfig({ DATABASE_URL: 'postgres://unused', PAYMENT_PROVIDER_SECRET: TEST_PAYMENT_SECRET, ...env }),
     clock,
     db,
     logger: { level: 'info', stream: { write: (line: string) => logs.push(JSON.parse(line) as LogLine) } },

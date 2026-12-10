@@ -30,6 +30,8 @@ export interface PaymentWebhookEvent {
   eventId: string;
   paymentId: string;
   status: WebhookPaymentStatus;
+  /** Amount the provider actually charged (or tried to). Must equal payments.amount_cents. */
+  amountCents: number;
 }
 
 export type WebhookOutcome =
@@ -53,6 +55,18 @@ export class EventIdConflictError extends Error {
   }
 }
 
+/** The provider charged a different amount than the intent's. Nothing is written. */
+export class AmountMismatchError extends Error {
+  constructor(
+    readonly paymentId: string,
+    readonly expectedCents: number,
+    readonly receivedCents: number,
+  ) {
+    super(`Payment ${paymentId}: expected ${expectedCents} cents, provider reported ${receivedCents}`);
+    this.name = 'AmountMismatchError';
+  }
+}
+
 /** The webhook names a payment we never created. Nothing is written. */
 export class UnknownPaymentError extends Error {
   constructor(readonly paymentId: string) {
@@ -69,14 +83,23 @@ export async function handlePaymentWebhook(
   const now = deps.clock.now();
 
   return withTransaction(deps.db, async (tx) => {
-    // W1. Which offer does this payment belong to? Unknown payment -> reject before
+    // W1. Which offer does this payment belong to, and what is its amount? Both are
+    // immutable, so no lock is needed. Unknown payment or wrong amount -> reject before
     // writing anything (the transaction is rolled back, the event is not recorded).
-    const target = await tx.query<{ offer_id: string }>(
-      `SELECT r.offer_id FROM payments p JOIN reservations r ON r.id = p.reservation_id WHERE p.id = $1`,
+    const target = await tx.query<{ offer_id: string; amount_cents: number }>(
+      `SELECT r.offer_id, p.amount_cents
+         FROM payments p JOIN reservations r ON r.id = p.reservation_id
+        WHERE p.id = $1`,
       [event.paymentId],
     );
-    const offerId = target.rows[0]?.offer_id;
-    if (!offerId) throw new UnknownPaymentError(event.paymentId);
+    const t = target.rows[0];
+    if (!t) throw new UnknownPaymentError(event.paymentId);
+    const offerId = t.offer_id;
+    // The amount comes from the provider's signed webhook. A mismatch means the amount was
+    // tampered with before payment (or a provider bug): never confirm an order for it.
+    if (event.amountCents !== t.amount_cents) {
+      throw new AmountMismatchError(event.paymentId, t.amount_cents, event.amountCents);
+    }
 
     // W2. De-duplicate by event id. ON CONFLICT DO NOTHING on the primary key: if the same
     // event is being processed in parallel, this waits for that transaction; once it has

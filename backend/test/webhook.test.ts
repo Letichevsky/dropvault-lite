@@ -5,6 +5,7 @@ import type { Db } from '../src/db/pool.js';
 import { startCheckout } from '../src/payments/checkout.js';
 import { reserve, sweepExpired } from '../src/reservations/service.js';
 import { buildTestApp, WARN, type LogLine } from './helpers/app.js';
+import { amountOf, signedWebhook } from './helpers/webhook.js';
 import { createTestDb } from './helpers/db.js';
 import { createGame, createOffer, createPlayers, offerCounters, paymentSnapshot } from './helpers/fixtures.js';
 
@@ -44,9 +45,10 @@ describe('payment webhook', () => {
     return { reservation, paymentId: checkout.paymentId };
   }
 
-  const deliver = (payload: unknown) =>
-    app.inject({ method: 'POST', url: '/api/webhooks/payments', payload: payload as object });
-  const event = (paymentId: string, status: string) => deliver({ event_id: `evt_${++n}`, payment_id: paymentId, status });
+  // Signed like the real provider. The amount is what the payment intent holds.
+  const deliver = (payload: unknown) => app.inject(signedWebhook(payload, { now: clock.now() }));
+  const event = async (paymentId: string, status: string) =>
+    deliver({ event_id: `evt_${++n}`, payment_id: paymentId, status, amount_cents: await amountOf(db, paymentId) });
 
   async function orderOf(paymentId: string) {
     const { rows } = await db.query<{ status: string }>('SELECT status FROM orders WHERE payment_id = $1', [paymentId]);
@@ -192,7 +194,7 @@ describe('payment webhook', () => {
 
     it('an unknown status', async () => {
       await expectRejected(
-        () => deliver({ event_id: 'evt_x', payment_id: paymentId, status: 'refunded' }),
+        () => deliver({ event_id: 'evt_x', payment_id: paymentId, status: 'refunded', amount_cents: 999 }),
         400,
         'INVALID_WEBHOOK',
         /invalid body/,
@@ -203,8 +205,10 @@ describe('payment webhook', () => {
       for (const payload of [
         { payment_id: paymentId, status: 'succeeded' },
         { event_id: 'evt_x', status: 'succeeded' },
-        { event_id: 'evt_x', payment_id: 'not-a-uuid', status: 'succeeded' },
-        { event_id: 'evt x; DROP TABLE orders', payment_id: paymentId, status: 'succeeded' },
+        { event_id: 'evt_x', payment_id: 'not-a-uuid', status: 'succeeded', amount_cents: 999 },
+        { event_id: 'evt x; DROP TABLE orders', payment_id: paymentId, status: 'succeeded', amount_cents: 999 },
+        { event_id: 'evt_x', payment_id: paymentId, status: 'succeeded', amount_cents: '999' },
+        { event_id: 'evt_x', payment_id: paymentId, status: 'succeeded' },
         [],
       ]) {
         await expectRejected(() => deliver(payload), 400, 'INVALID_WEBHOOK', /invalid body/);
@@ -213,7 +217,13 @@ describe('payment webhook', () => {
 
     it('an unknown payment id', async () => {
       await expectRejected(
-        () => deliver({ event_id: 'evt_x', payment_id: '00000000-0000-4000-8000-000000000000', status: 'succeeded' }),
+        () =>
+          deliver({
+            event_id: 'evt_x',
+            payment_id: '00000000-0000-4000-8000-000000000000',
+            status: 'succeeded',
+            amount_cents: 999,
+          }),
         404,
         'UNKNOWN_PAYMENT',
         /unknown payment/,
@@ -222,16 +232,11 @@ describe('payment webhook', () => {
 
     it('a body that is not valid JSON', async () => {
       await expectRejected(
-        () =>
-          app.inject({
-            method: 'POST',
-            url: '/api/webhooks/payments',
-            headers: { 'content-type': 'application/json' },
-            payload: '{"event_id": "evt_x", ',
-          }),
+        // Correctly signed, but the signed bytes are not JSON.
+        () => app.inject(signedWebhook(null, { now: clock.now(), raw: '{"event_id": "evt_x", ' })),
         400,
         'MALFORMED_BODY',
-        /malformed body/,
+        /not valid JSON/,
       );
     });
 
@@ -253,10 +258,10 @@ describe('payment webhook', () => {
     it('an event id already used for another payment', async () => {
       const otherOffer = await createOffer(db, { stock: 5, opensAt: T0, now: T0 });
       const other = await reserveAndCheckout(otherOffer, bob, 1);
-      await deliver({ event_id: 'evt_shared', payment_id: other.paymentId, status: 'failed' });
+      await deliver({ event_id: 'evt_shared', payment_id: other.paymentId, status: 'failed', amount_cents: 999 });
 
       await expectRejected(
-        () => deliver({ event_id: 'evt_shared', payment_id: paymentId, status: 'succeeded' }),
+        () => deliver({ event_id: 'evt_shared', payment_id: paymentId, status: 'succeeded', amount_cents: 999 }),
         409,
         'EVENT_ID_CONFLICT',
         /reused for another payment/,

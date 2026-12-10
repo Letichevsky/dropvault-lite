@@ -163,6 +163,16 @@ in `DECISIONS.md`).
   pagination (`created_at, id`), at most 50 per page, no `COUNT(*)`.
 - **2026-12-10. One test command:** `docker compose run --rm --build tests`; the HTTP version of
   the 200-parallel-reserves test is in `test/required/no-oversell-http.test.ts`.
+- **2026-12-10. Payment security (`fix/payment-security`).** Mandatory HMAC-SHA256 webhook
+  signature over raw body + timestamp (5-minute tolerance, constant-time comparison, 401 and
+  nothing written otherwise); signed pay links with expiry (60 min, `PAY_LINK_TTL_MINUTES`);
+  amount in the signed webhook checked against `payments.amount_cents` (422, no order);
+  checkout retry returns the stored amount. Shared dev secret in compose
+  (`PAYMENT_PROVIDER_SECRET`, required, at least 32 characters). The webhook route keeps
+  the raw body (encapsulated JSON parser) because the signature covers the exact bytes.
+- **2026-12-10. Layering (from the same review).** Player read queries moved from
+  `store-routes.ts` into `store/queries.ts`; one shared `isUuid` instead of copies.
+  Routes now only parse, call a service or a query, and shape the response.
 
 ## Problems and solutions
 
@@ -231,3 +241,20 @@ in `DECISIONS.md`).
   through (in a mutation run) deleted the shared session and made an unrelated test fail.
   Fixed with a fresh session per test. Lesson applied: every test that mutates shared state
   gets its own fixture.
+- **2026-12-10. Two serious payment security holes, caught by an independent review of
+  merged code (by the user, not by Claude).**
+  1. *Unauthenticated webhook.* The webhook accepted any well-formed request. A player sees
+     their `payment_id` in the pay link and the backend is reachable on port 3000, so they
+     could post `succeeded` for their own payment and get the item without paying. Claude had
+     planned the HMAC signature as an optional extra and wrote in `csrf.ts` that the webhook
+     was "authenticated by what it references", which was false: a payment id is not a
+     credential.
+  2. *Tamperable amount.* The pay link carried `amount_cents` in plain text, the provider
+     trusted it, and the webhook carried no amount. Changing it to 1 cent in the URL would
+     have produced a confirmed order at full price.
+  Why Claude missed it: it treated the provider as trusted and the browser link as display
+  data, and checked webhook *idempotency* thoroughly but never asked "who can send this?".
+  Fixed with signed webhooks, signed pay links and an amount check; tests cover each attack,
+  and each check was disabled once to confirm its tests fail. Rule added to `CLAUDE.md`:
+  every server-to-server endpoint is authenticated, and nothing that passes through the
+  browser is trusted for money.

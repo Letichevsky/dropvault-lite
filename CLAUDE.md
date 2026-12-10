@@ -22,6 +22,10 @@ Stack (fixed, do not change without approval):
 4. A purchase is confirmed only by the webhook, never by the browser redirect.
 5. A drop cannot be reserved before it opens. A reservation cannot be extended or renewed.
 6. A player can only see their own purchases (enforced on the server).
+7. Every server-to-server endpoint is authenticated (the payment webhook: HMAC signature
+   over raw body + timestamp). Knowing an id is never a credential.
+8. Nothing that passes through the browser is trusted for money: amounts are fixed on the
+   server, links are signed, and the provider's signed amount is checked before an order.
 
 Any change touching inventory, reservations, expiry or webhooks must keep these
 invariants and must be covered by tests.

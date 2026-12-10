@@ -3,6 +3,7 @@ import type { Db } from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
 import { lockOffer, releaseExpired, takeUnits } from '../inventory/stock.js';
 import { ReservationError } from './errors.js';
+import { isUuid } from '../validation.js';
 
 /*
  * Reservation flow. Stock counters are changed only through src/inventory/stock.ts,
@@ -17,8 +18,6 @@ import { ReservationError } from './errors.js';
 
 export const MIN_QUANTITY = 1;
 export const MAX_QUANTITY = 3;
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface Reservation {
   id: string;
@@ -75,7 +74,7 @@ export async function reserve(deps: ReservationDeps, input: ReserveInput): Promi
   if (!Number.isInteger(quantity) || quantity < MIN_QUANTITY || quantity > MAX_QUANTITY) {
     throw new ReservationError('INVALID_QUANTITY');
   }
-  if (!UUID_RE.test(offerId)) throw new ReservationError('OFFER_NOT_FOUND');
+  if (!isUuid(offerId)) throw new ReservationError('OFFER_NOT_FOUND');
 
   // One timestamp for the whole operation, from the injected clock.
   const now = deps.clock.now();

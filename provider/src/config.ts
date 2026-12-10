@@ -11,6 +11,8 @@ const envSchema = z.object({
     .min(1)
     .transform((v) => v.split(',').map((o) => o.trim()))
     .pipe(z.array(z.url())),
+  // Shared with the store: verifies pay links, signs webhooks. Required.
+  PAYMENT_PROVIDER_SECRET: z.string().min(32, 'must be at least 32 characters'),
   WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
   WEBHOOK_BASE_DELAY_MS: z.coerce.number().int().min(10).default(500),
 });
@@ -20,6 +22,7 @@ export interface ProviderConfig {
   port: number;
   merchantWebhookUrl: string;
   allowedReturnOrigins: string[];
+  secret: string;
   webhookMaxAttempts: number;
   webhookBaseDelayMs: number;
 }
@@ -36,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ProviderConfig
     port: e.PORT,
     merchantWebhookUrl: e.MERCHANT_WEBHOOK_URL,
     allowedReturnOrigins: e.ALLOWED_RETURN_ORIGINS.map((o) => new URL(o).origin),
+    secret: e.PAYMENT_PROVIDER_SECRET,
     webhookMaxAttempts: e.WEBHOOK_MAX_ATTEMPTS,
     webhookBaseDelayMs: e.WEBHOOK_BASE_DELAY_MS,
   };
