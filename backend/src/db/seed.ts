@@ -5,7 +5,7 @@ import type { Db } from './pool.js';
 
 type Category = 'currency_pack' | 'skin' | 'bundle';
 
-// Game names and art come from the user's car-art set (manifest.json); only the images
+// Game names and art come from the project's bundled art set; only the images
 // used here are copied into frontend/public/images and served as static files.
 export const SEED_GAMES = [
   { id: 'street-kings', name: 'Street Kings' },
@@ -39,7 +39,7 @@ interface SeedOffer {
   stock: number;
   /** Opening time relative to seed time, in minutes. Negative = already open. */
   opensInMinutes: number;
-  /** car-art id: single car = skin, line-up = bundle. Currency packs have no art. */
+  /** Art file id: single car = skin, line-up = bundle. Currency packs have no art. */
   art?: string;
   /** Currency pack: coins in the pack (required). Bundle: optional bonus coins. */
   coins?: number;
