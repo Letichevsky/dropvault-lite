@@ -78,6 +78,20 @@ in `DECISIONS.md`).
   `currency_pack` without art for now). Make/model/generation go into the offer name
   (search is by name), no separate fields. Offers get an image, games get a cover; only the
   needed images are copied into the repo.
+- **2026-12-10. Images are static files served by the frontend, not by Node.** They live in
+  `frontend/public/images`; the DB stores root-relative URLs. A CHECK constraint allows only
+  `/images/...` paths with jpg/png/webp, so a stored value can never become a `javascript:`
+  or third-party URL (relevant once an admin page can create drops). Another CHECK requires
+  art for skins and bundles; currency packs have `NULL` and get a drawn coin icon later.
+- **2026-12-10. Seed content.** Street Kings (BMW) and Legends Garage (classic icons), each:
+  5 currency packs, 10 skins (single cars), 5 bundles (line-ups); same timing/price/stock
+  logic as before (20 live, 9 open in 2–15 min, rest over 5 days). Currency names
+  "Nitro Coins" and "Garage Credits" are invented for the packs; amounts are written without
+  thousands separators so search by "1200" works. Game cover = the manifest's portrait
+  `cover` image. Only the 32 images used are in the repo (4.1 MB).
+- **2026-12-10. Migration `001_init.sql` edited in place** for the image columns: it was never
+  merged or deployed, so a second migration would only add noise. From the first merge to
+  `main` on, migrations are append-only.
 
 ## Problems and solutions
 
@@ -101,3 +115,9 @@ in `DECISIONS.md`).
      exhaustion a request waits forever instead of failing fast; size not configured.
   How caught: the user added the "production quality" rule and asked to re-check
   decisions; Claude re-read its own setup and schema code.
+  Fixed in `feat/db-schema`, one commit each: multi-stage image with non-root runtime and a
+  `backend-test` service; seed does a cheap `EXISTS` check first and hashes only when it
+  seeds (and inserts rows in batches with `unnest`); pool has explicit size, connection
+  timeout and `statement_timeout`. While fixing the pool, one more gap surfaced: a
+  `pg.Pool` without an `'error'` listener crashes the process when an idle connection
+  drops. Added the listener in the same commit.
