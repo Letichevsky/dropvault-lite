@@ -23,7 +23,7 @@ function LiveIndicator() {
 }
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium sm:px-3 ${
+  `whitespace-nowrap rounded-md px-1 py-2 text-sm font-medium sm:px-3 ${
     isActive ? 'bg-ink-700 text-ink-100' : 'text-ink-300 hover:text-ink-100'
   }`;
 
@@ -36,11 +36,11 @@ export function Header() {
 
   return (
     <header className="border-b border-ink-800 bg-ink-900/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4">
-        <Link to="/" aria-label="DropVault, home" className="text-lg font-bold tracking-wide whitespace-nowrap text-ink-100">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-1.5 px-4 sm:gap-4">
+        <Link to="/" aria-label="DropVault, home" className="text-base font-bold tracking-wide whitespace-nowrap text-ink-100 sm:text-lg">
           Drop<span className="text-accent-400">Vault</span>
         </Link>
-        <nav aria-label="Main" className="flex items-center gap-1">
+        <nav aria-label="Main" className="flex items-center gap-0.5 sm:gap-1">
           <NavLink to="/" end className={navClass}>
             Drops
           </NavLink>
@@ -71,9 +71,13 @@ export function Header() {
                 type="button"
                 onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/') })}
                 disabled={logout.isPending}
-                className="rounded-md border border-ink-600 px-2.5 py-1.5 text-sm whitespace-nowrap text-ink-100 hover:border-ink-400 disabled:opacity-50 sm:px-3"
+                className="flex items-center rounded-md border border-ink-600 px-2 py-1.5 text-sm whitespace-nowrap text-ink-100 hover:border-ink-400 disabled:opacity-50 sm:px-3"
               >
-                Log out
+                {/* An icon on narrow screens, so the header fits at 375 px with the Admin link. */}
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5 sm:hidden">
+                  <path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M13 14l4-4-4-4M17 10H8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="sr-only sm:not-sr-only">Log out</span>
               </button>
             </>
           ) : (
