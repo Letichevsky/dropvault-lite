@@ -5,6 +5,7 @@ import type { Config } from './config.js';
 import type { Db } from './db/pool.js';
 import { registerAuthRoutes } from './http/auth-routes.js';
 import { csrfGuard } from './http/csrf.js';
+import { registerOfferRoutes } from './http/offer-routes.js';
 import { registerStoreRoutes } from './http/store-routes.js';
 import { registerWebhookRoutes } from './http/webhook-routes.js';
 import { CheckoutError, type CheckoutErrorCode } from './payments/errors.js';
@@ -61,6 +62,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   app.addHook('onRequest', csrfGuard(deps.config.appOrigin));
 
+  // API responses carry live stock, sessions and player data: never stored by browsers or
+  // proxies unless a route opts in explicitly (e.g. the games list).
+  app.addHook('onSend', async (request, reply) => {
+    if (request.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
+  });
+
   // One error shape for the whole API.
   app.setErrorHandler((err, request, reply) => {
     if (err instanceof ReservationError) return reply.code(RESERVATION_STATUS[err.code]).send({ error: err.code });
@@ -82,6 +89,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return { status: 'ok', serverTime: deps.clock.now().toISOString() };
   });
 
+  registerOfferRoutes(app, deps);
   registerAuthRoutes(app, deps);
   registerStoreRoutes(app, deps);
   registerWebhookRoutes(app, deps);
