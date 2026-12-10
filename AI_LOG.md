@@ -150,3 +150,30 @@ Plus a live updates stream over SSE: free stock changes per offer, and payment s
 And briefly write down what we cache during a live drop and what we never cache, it's an optional item in the brief.
 As usual: commit as you go, explain the key decisions, tests and mutation checks, push the branch and stop before merging.
 ```
+
+## Prompt 15
+
+```text
+Great work, especially freezing the boundary in the cursor and checking all 14 mutations. One finding from my review before merging. The player for an SSE stream is resolved once, on connect, so after logout the stream stays bound to that player until its 15-minute lifetime. If another player logs in in the same tab, the old stream keeps receiving the previous player's payment events. Tie the stream to the session, and on logout close that session's streams. Add a test and a mutation check, and log it in the JOURNAL as found by review. And about HTTP/2: browsers only support it over HTTPS, and we run plain HTTP locally, so we don't do it, just describe the limitation in the README. After that, merge feat/offers-api into main and push.
+Next is the frontend, but first only a plan, don't write code yet.
+I've prepared the assets, they're in /Users/VL/Documents/IT/Projects/car-art:
+
+* coins/nitro-coin.svg is the Nitro Coins coin for Street Kings, coins/garage-credit.svg is the Garage Credits coin for Legends Garage. Use them as files through img, not inlined in the page: they share internal ids, and inlined they'd break each other's rendering. Check that the curved text on the coins shows up in the browser;
+* logos/street-kings-logo.svg and logos/legends-garage-logo.svg are the game logos with transparent backgrounds;
+* logos/-tile-portrait.jpg and logos/-tile-landscape.jpg are ready game tiles: the game's backdrop with a large logo. They're for picking a game: you click a game and see its offers.
+
+Copy the files you need into the repo and from then on use only those copies. The project must not reference the car-art folder anywhere, not in the code, not in the build, not in Docker: the reviewers won't have it, and everything must work from a clean clone. Copy only what you actually use.
+The requirements that matter to me:
+
+* everything updates in real time without extra re-renders: each countdown is its own small component, an SSE event updates only the affected card, not the whole list; time is computed from serverTime;
+* infinite scroll with lazy loading by cursor;
+* skeletons while loading that match the cards exactly, so nothing jumps;
+* an offer card must show right away which game it's from: the game's logo or backdrop on the card;
+* a login form with hints under the fields, one generic error for wrong credentials, a clear message on 429;
+* the frontend calls the API on the same origin through nginx, with TRUST_PROXY set; the stream reconnects on login and logout;
+* clear error states: sold out, not open yet, already reserved, reservation expired, waiting for payment, refund_required.
+
+And two questions where I want your options in the plan. First: how to show the size of a coin pack — one coin with the amount on every pack, or visually more coins for bigger packs, built from the same coin. Second: should we add coins to the bundles, for example a car line-up plus some coins, and how to show that on the card.
+Don't touch the admin page yet, it'll be a separate step after the frontend.
+Propose the screens and components, how state, SSE and infinite scroll work, which libraries you'd use and why, and split the work into 2–3 branches. Wait for my approval.
+```
