@@ -98,3 +98,21 @@ On login security: brute-force protection, with a limit on attempts per IP and p
 The offer list API with pagination and SSE we'll do as a separate step after this one, don't touch it now.
 As usual: commit as you go, explain the key decisions, push the branch and stop before merging.
 ```
+
+## Prompt 10
+
+```text
+The auth step is great. Merge feat/auth into main and push.
+
+Next, before the offer list API, a separate branch fix/payment-security. I did an independent review of the payment code that's already merged, and there are two serious security problems.
+
+First: the webhook isn't authenticated at all. csrf.ts says the webhook is protected by what it references, but that's not true: a player sees their payment_id in the pay link, and the backend is exposed on port 3000. They can post succeeded for their own payment to /api/webhooks/payments themselves and get the item without paying. Make the webhook signature mandatory: HMAC-SHA256 over the raw body plus a timestamp, a shared dev secret in compose, a constant-time comparison, and reject old requests. Without a valid signature it's 401 and nothing is written to the database. And fix the comment in csrf.ts.
+
+Second: the payment amount reaches the provider from the URL in the browser, the payUrl carries amount_cents in plain text, and the webhook has no amount. A player can change the amount in the URL to 1 cent and get the order at full price. Make the amount impossible to tamper with: a signed pay link, and the amount in the signed webhook, which the backend checks against payments.amount_cents. If it doesn't match, no order is created.
+
+And a small one: on a checkout retry, return the amount stored in the payment, not one recalculated from the current price.
+
+Add tests for all of it: a forged webhook with no signature or a wrong one, a tampered amount, an old timestamp. Check with mutations that the tests catch the check being disabled. Log this in the JOURNAL as a mistake caught by an independent review, and update section 3 in DECISIONS.md.
+
+As usual: commit as you go, push the branch and stop before merging.
+```
