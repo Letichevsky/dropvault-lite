@@ -69,27 +69,31 @@ export async function startCheckout(
   // for one reservation cannot create two intents. If another transaction is inserting the
   // same reservation, this one waits for it to commit and then does nothing. DO NOTHING
   // (rather than a no-op DO UPDATE) writes nothing and locks nothing on a retry.
-  const amountCents = r.price_cents * r.quantity;
-  type PaymentRow = { id: string; status: 'pending' | 'failed' | 'succeeded' };
+  // The amount is fixed when the intent is created; a retry returns the stored amount, never
+  // one recalculated from the offer's current price.
+  type PaymentRow = { id: string; status: 'pending' | 'failed' | 'succeeded'; amount_cents: number };
   const created = await deps.db.query<PaymentRow>(
     `INSERT INTO payments (reservation_id, player_id, amount_cents, status, created_at, updated_at)
      VALUES ($1, $2, $3, 'pending', $4, $4)
      ON CONFLICT (reservation_id) DO NOTHING
-     RETURNING id, status`,
-    [reservationId, playerId, amountCents, now],
+     RETURNING id, status, amount_cents`,
+    [reservationId, playerId, r.price_cents * r.quantity, now],
   );
   // C3. Only on retry: read the existing intent (committed by now, see C2).
   const payment =
     created.rows[0] ??
-    (await deps.db.query<PaymentRow>('SELECT id, status FROM payments WHERE reservation_id = $1', [reservationId]))
-      .rows[0];
+    (
+      await deps.db.query<PaymentRow>('SELECT id, status, amount_cents FROM payments WHERE reservation_id = $1', [
+        reservationId,
+      ])
+    ).rows[0];
   const p = payment!;
   if (p.status === 'succeeded') throw new CheckoutError('ALREADY_PAID');
 
   return {
     paymentId: p.id,
     reservationId,
-    amountCents,
+    amountCents: p.amount_cents,
     status: p.status,
     expiresAt: r.expires_at,
     offerName: r.offer_name,
