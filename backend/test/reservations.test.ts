@@ -94,13 +94,31 @@ describe('reserve rules', () => {
         [offerId, p(8), T0, new Date(T0.getTime() + 300_000)],
       );
       const attempt = reserve(deps(), { offerId, playerId: p(8), quantity: 1 });
-      await new Promise((r) => setTimeout(r, 200)); // let it reach the unique index and wait
+      attempt.catch(() => undefined); // asserted below; avoid an unhandled rejection meanwhile
+
+      // Commit only once reserve() is really blocked on the unique index (not a fixed sleep:
+      // committing too early would let it see the row in its normal check instead).
+      const blockedOn = await (async () => {
+        for (let i = 0; i < 100; i++) {
+          const { rows: waiting } = await db.query<{ query: string }>(
+            `SELECT query FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO reservations%'`,
+          );
+          if (waiting[0]) return waiting[0].query;
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        return null;
+      })();
+      expect(blockedOn).not.toBeNull();
       await other.query('COMMIT');
+
       await expect(attempt).rejects.toMatchObject({ code: 'ALREADY_RESERVED', reservationId: rows[0]!.id });
       // Its counter update was rolled back with it.
       expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 0 });
     } finally {
       other.release();
+      // The row above was inserted without its counter; do not leave it for later tests.
+      await db.query('DELETE FROM reservations WHERE offer_id = $1', [offerId]);
     }
   });
 
