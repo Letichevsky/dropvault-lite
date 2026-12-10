@@ -1,3 +1,6 @@
+import { randomBytes } from 'node:crypto';
+import { hashPassword } from '../../src/auth/password.js';
+import { hashToken } from '../../src/auth/sessions.js';
 import type { Db } from '../../src/db/pool.js';
 
 export const TEST_GAME_ID = 'test-game';
@@ -52,4 +55,27 @@ export async function paymentSnapshot(db: Db): Promise<unknown> {
             (SELECT coalesce(json_agg(json_build_object('id', id, 'reserved', reserved, 'sold', sold) ORDER BY id), '[]') FROM offers) AS offers`,
   );
   return rows[0];
+}
+
+/**
+ * Opens sessions for players directly in the database (no login, no scrypt), so tests can
+ * act as hundreds of logged-in players quickly. Returns one raw token per player.
+ */
+export async function createSessions(db: Db, playerIds: string[], now: Date, ttlHours = 12): Promise<string[]> {
+  const tokens = playerIds.map(() => randomBytes(32).toString('base64url'));
+  await db.query(
+    `INSERT INTO sessions (token_hash, player_id, created_at, expires_at)
+     SELECT t, p, $3, $4 FROM unnest($1::text[], $2::uuid[]) AS x(t, p)`,
+    [tokens.map(hashToken), playerIds, now, new Date(now.getTime() + ttlHours * 3_600_000)],
+  );
+  return tokens;
+}
+
+/** A player with a real password hash, for login tests. */
+export async function createPlayerWithPassword(db: Db, username: string, password: string, now: Date): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO players (username, display_name, password_hash, created_at) VALUES ($1, $1, $2, $3) RETURNING id`,
+    [username, await hashPassword(password), now],
+  );
+  return rows[0]!.id;
 }
