@@ -26,6 +26,26 @@ docker compose down -v
 | `alice` | `alice-pass` |
 | `bob` | `bob-pass` |
 
+## API at a glance
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/offers` | Offer list: `q`, `game`, `category`, `opensFrom`, `opensTo`, `live`, `limit`, `cursor` |
+| `GET /api/games` | Games for the filter |
+| `GET /api/events` | Live updates (SSE): free stock for everyone, payment status for the logged-in player |
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Session |
+| `POST /api/offers/:id/reservations` | Reserve 1-3 units |
+| `POST /api/reservations/:id/checkout` | Get the signed pay link |
+| `GET /api/payments/:id` | Payment status (set only by the webhook) |
+| `GET /api/me/purchases` | My purchases |
+
+Live updates use one SSE connection per browser tab. Over plain HTTP/1.1 a browser allows
+about 6 connections per origin, so with many tabs of the store open, further requests from
+that browser wait for a free connection. HTTP/2 multiplexes everything over one connection
+and removes the limit, but browsers only use HTTP/2 over HTTPS; this local setup runs plain
+HTTP, so it is not enabled here. In production the store would be served over HTTPS with
+HTTP/2.
+
 ## Images
 
 Offer images and game covers are static files in `frontend/public/images`. In production

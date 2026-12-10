@@ -125,6 +125,45 @@ authenticated and why the amount cannot be tampered with.
   (no real refunds here), but stock is never oversold. Every webhook takes the offer lock;
   redeliveries are filtered out before that lock.
 
+## 4. Live updates (extra)
+
+- **Options considered:** client polling; SSE fed by Postgres `LISTEN/NOTIFY`; SSE or
+  WebSocket fed by Redis pub/sub or a message broker; change data capture (logical
+  replication, e.g. Debezium).
+- **Choice:** SSE (`GET /api/events`) fed by `LISTEN/NOTIFY`. Triggers on `offers`
+  (`stock`, `reserved`, `sold`) and `payments.status` send ids only; `NOTIFY` is delivered
+  after commit, dropped on rollback, and reaches every instance that listens. Each instance
+  keeps one dedicated `LISTEN` connection (not from the pool), coalesces stock changes for
+  200 ms, reads the free stock once per batch and pushes only changed values. Payment events
+  go only to the owner's streams. A stream is bound to the session that opened it: deleting
+  the session (logout, a new login replacing it, cleanup) sends `NOTIFY session_ended` and
+  every instance closes that session's streams; a stream never outlives its session. Global
+  and per-IP connection
+  limits, a shared heartbeat, a 15-minute stream lifetime (the client reconnects and the
+  session is checked again), slow readers dropped, all streams ended in `preClose`. If the
+  `LISTEN` connection drops it reconnects and sends `resync` so clients re-fetch.
+- **Trade-off accepted:** no extra infrastructure and exactly the "after commit, every
+  instance" semantics, but: `NOTIFY` takes a global lock at commit, which limits very high
+  write rates; it does not work through PgBouncer in transaction mode; events sent while an
+  instance is disconnected are lost (covered by `resync`, not replayed). At larger scale:
+  Redis pub/sub or CDC. SSE over HTTP/1.1 is limited to about 6 connections per origin in
+  browsers; HTTP/2 would remove that, but browsers only speak HTTP/2 over HTTPS, and the
+  local setup is plain HTTP (see README).
+
+## 5. Caching during a live drop (extra)
+
+**Cache:** offer and car images and the built frontend (CDN, long-lived, content-hashed
+file names); the games list (`Cache-Control: public, max-age=300`); the static parts of an
+offer (name, price, image, opening time), which never decide anything. If the list itself
+had to be cached for anonymous visitors at peak, at most a 1-2 s micro-cache, with live
+stock corrected by the SSE stream.
+
+**Never cache:** free stock as an input to a decision (reserve always decides in the
+database under a row lock); reservations, payments, orders and My purchases (per player,
+`no-store`); sessions and anything behind a cookie; webhook handling and idempotency state;
+the server time used for countdowns. Every API response is `Cache-Control: no-store` unless
+a route opts in.
+
 ## AI workflow
 
 ### How Claude was set up

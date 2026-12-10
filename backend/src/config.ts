@@ -46,6 +46,12 @@ const envSchema = z.object({
   HTTP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(100).default(30_000),
   // Hard limit for graceful shutdown; must stay below the container stop grace period (10 s).
   SHUTDOWN_DEADLINE_MS: z.coerce.number().int().min(100).default(8_000),
+  // Live updates (SSE).
+  SSE_HEARTBEAT_MS: z.coerce.number().int().min(50).default(15_000),
+  SSE_MAX_CONNECTIONS: z.coerce.number().int().min(1).default(1_000),
+  SSE_MAX_CONNECTIONS_PER_IP: z.coerce.number().int().min(1).default(20),
+  SSE_MAX_LIFETIME_MS: z.coerce.number().int().min(100).default(15 * 60_000),
+  SSE_COALESCE_MS: z.coerce.number().int().min(0).default(200),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
@@ -71,6 +77,13 @@ export interface Config {
   trustProxy: string | false;
   httpRequestTimeoutMs: number;
   shutdownDeadlineMs: number;
+  sse: {
+    heartbeatMs: number;
+    maxConnections: number;
+    maxConnectionsPerIp: number;
+    maxLifetimeMs: number;
+    coalesceMs: number;
+  };
   dbPool: PoolOptions;
 }
 
@@ -106,6 +119,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: e.TRUST_PROXY === '' ? false : e.TRUST_PROXY,
     httpRequestTimeoutMs: e.HTTP_REQUEST_TIMEOUT_MS,
     shutdownDeadlineMs: e.SHUTDOWN_DEADLINE_MS,
+    sse: {
+      heartbeatMs: e.SSE_HEARTBEAT_MS,
+      maxConnections: e.SSE_MAX_CONNECTIONS,
+      maxConnectionsPerIp: e.SSE_MAX_CONNECTIONS_PER_IP,
+      maxLifetimeMs: e.SSE_MAX_LIFETIME_MS,
+      coalesceMs: e.SSE_COALESCE_MS,
+    },
     dbPool: {
       max: e.DB_POOL_MAX,
       connectionTimeoutMs: e.DB_CONNECTION_TIMEOUT_MS,
