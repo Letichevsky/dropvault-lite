@@ -123,6 +123,27 @@ describe('offer list API', () => {
       expect((await walk({ limit: '10' }))[0]).toBe('Soon');
     });
 
+    it('upcoming only: soonest first, paged, never a live drop (the home page shelf)', async () => {
+      expect(await walk({ upcoming: 'true', limit: '2' })).toEqual(['Soon', 'Later', 'Tomorrow']);
+      expect(await walk({ live: 'true', limit: '2' })).toEqual(['Live new', 'Live mid', 'Live old']);
+      // A drop that opens while the player scrolls: the frozen time keeps the list stable.
+      let first = true;
+      const names = await walk({ upcoming: 'true', limit: '1' }, () => {
+        if (first) clock.advanceMinutes(3);
+        first = false;
+      });
+      expect(names).toEqual(['Soon', 'Later', 'Tomorrow']);
+      // A fresh list uses the new time: "Soon" has opened and left the shelf.
+      expect(await walk({ upcoming: 'true', limit: '10' })).toEqual(['Later', 'Tomorrow']);
+    });
+
+    it('live and upcoming together are rejected', async () => {
+      const { res } = await list({ live: 'true', upcoming: 'true' });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ error: 'INVALID_QUERY', issues: [{ field: 'upcoming' }] });
+      expect((await list({ upcoming: 'yes' })).res.statusCode).toBe(400);
+    });
+
     it('rejects a page size above the maximum and a forged cursor', async () => {
       expect((await list({ limit: '31' })).res.statusCode).toBe(400);
       expect((await list({ cursor: 'garbage' })).res.json()).toEqual({ error: 'INVALID_CURSOR' });
@@ -228,6 +249,7 @@ describe('offer list API', () => {
     it('keeps the other filters in suggestions', async () => {
       expect((await search({ q: 'skylin', game: 'alpha' })).names).toEqual([]);
       expect((await search({ q: 'porshe', live: 'true' })).names.sort()).toEqual(['Porsche 911 930', 'Porsche 911 992']);
+      expect((await search({ q: 'porshe', upcoming: 'true' })).names).toEqual([]);
     });
 
     it('unrelated input gets no suggestions', async () => {
