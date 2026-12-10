@@ -12,7 +12,8 @@ import { withTransaction } from '../src/db/tx.js';
 import { startCheckout } from '../src/payments/checkout.js';
 import { reserve } from '../src/reservations/service.js';
 import { createTestDb } from './helpers/db.js';
-import { createGame, createOffer, createPlayers, createSessions } from './helpers/fixtures.js';
+import { hashToken } from '../src/auth/sessions.js';
+import { createGame, createOffer, createPlayers, createPlayerWithPassword, createSessions } from './helpers/fixtures.js';
 import { openSse, startLiveServer, type SseClient, type SseEvent } from './helpers/live.js';
 import { amountOf, signedWebhook } from './helpers/webhook.js';
 
@@ -222,5 +223,64 @@ describe('live updates (SSE + LISTEN/NOTIFY)', () => {
     const offerId = await createOffer(db, { stock: 2, opensAt: T0, now: T0 });
     await reserve(deps(), { offerId, playerId: bob, quantity: 1 });
     expect((await client.waitFor(isStock(offerId))).data).toMatchObject({ available: 1 });
+  });
+  describe('streams are bound to the session (from review)', () => {
+    const cookie = (token: string) => ({ cookie: `dv_session=${token}` });
+    const stillOpen = async (clients: SseClient[]) => {
+      // A later public event proves these streams are still connected.
+      const offerId = await createOffer(db, { stock: 9, opensAt: T0, now: T0, name: 'Probe' });
+      await reserve(deps(), { offerId, playerId: bob, quantity: 1 });
+      await Promise.all(clients.map((c) => c.waitFor(isStock(offerId))));
+    };
+
+    it("logout closes that session's streams on every instance; other sessions and anonymous streams stay", async () => {
+      const x = await server();
+      const y = await server();
+      const [laptop, phone] = (await createSessions(db, [alice, alice], T0)) as [string, string];
+      const onX = await open(x.url, cookie(laptop));
+      const onY = await open(y.url, cookie(laptop));
+      const otherDevice = await open(y.url, cookie(phone));
+      const anonymous = await open(y.url);
+      await Promise.all([onX, onY, otherDevice, anonymous].map((c) => c.waitFor((e) => e.event === 'hello')));
+
+      const out = await x.app.inject({ method: 'POST', url: '/api/auth/logout', headers: cookie(laptop) });
+      expect(out.statusCode).toBe(204);
+
+      await Promise.all([onX.ended, onY.ended]); // closed by the servers, not by the test
+      await stillOpen([otherDevice, anonymous]);
+    });
+
+    it("another player logging in on the same device closes the previous player's stream", async () => {
+      const { url, app } = await server();
+      await createPlayerWithPassword(db, 'carol', 'carol-pass', T0);
+      const [aliceSession] = (await createSessions(db, [alice], T0)) as [string];
+      const aliceStream = await open(url, cookie(aliceSession));
+      await aliceStream.waitFor((e) => e.event === 'hello');
+
+      // Carol logs in in the same browser: the request still carries Alice's cookie.
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: cookie(aliceSession),
+        payload: { username: 'carol', password: 'carol-pass' },
+      });
+      expect(res.statusCode).toBe(200);
+
+      await aliceStream.ended;
+      const { rows } = await db.query('SELECT 1 FROM sessions WHERE token_hash = $1', [hashToken(aliceSession)]);
+      expect(rows).toHaveLength(0);
+    });
+
+    it('a stream never outlives its session', async () => {
+      const { url } = await server();
+      const token = 'short-lived-session-token-for-the-stream-test';
+      await db.query(
+        `INSERT INTO sessions (token_hash, player_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
+        [hashToken(token), alice, T0, new Date(T0.getTime() + 200)],
+      );
+      const client = await open(url, cookie(token));
+      await client.waitFor((e) => e.event === 'hello');
+      await client.ended; // well before the 15-minute stream lifetime
+    });
   });
 });
