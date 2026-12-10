@@ -80,6 +80,30 @@ describe('reserve rules', () => {
     expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 2 });
   });
 
+  it('the unique index is the last line of defense, and still reports the reservation id', async () => {
+    // Another writer inserts an active reservation WITHOUT the offer lock and keeps it
+    // uncommitted. reserve() cannot see it in its own check (Q2b), takes the units, and then
+    // blocks on the unique index until that writer commits: the race path.
+    const offerId = await createOffer(db, { stock: 5, opensAt: T0, now: T0 });
+    const other = await db.connect();
+    try {
+      await other.query('BEGIN');
+      const { rows } = await other.query<{ id: string }>(
+        `INSERT INTO reservations (offer_id, player_id, quantity, status, created_at, expires_at)
+         VALUES ($1, $2, 1, 'active', $3, $4) RETURNING id`,
+        [offerId, p(8), T0, new Date(T0.getTime() + 300_000)],
+      );
+      const attempt = reserve(deps(), { offerId, playerId: p(8), quantity: 1 });
+      await new Promise((r) => setTimeout(r, 200)); // let it reach the unique index and wait
+      await other.query('COMMIT');
+      await expect(attempt).rejects.toMatchObject({ code: 'ALREADY_RESERVED', reservationId: rows[0]!.id });
+      // Its counter update was rolled back with it.
+      expect(await offerCounters(db, offerId)).toMatchObject({ reserved: 0 });
+    } finally {
+      other.release();
+    }
+  });
+
   it('a player holding the last units is told ALREADY_RESERVED, not SOLD_OUT', async () => {
     const offerId = await createOffer(db, { stock: 2, opensAt: T0, now: T0 });
     await reserve(deps(), { offerId, playerId: p(6), quantity: 2 });
