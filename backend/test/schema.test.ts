@@ -1,0 +1,99 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FakeClock } from '../src/clock.js';
+import { migrate } from '../src/db/migrate.js';
+import type { Db } from '../src/db/pool.js';
+import { createTestDb } from './helpers/db.js';
+
+const T0 = new Date('2026-12-10T12:00:00.000Z');
+
+describe('schema constraints (second line of defense)', () => {
+  const clock = new FakeClock(T0);
+  let db: Db;
+  let offerId: string;
+  let playerId: string;
+
+  beforeAll(async () => {
+    db = await createTestDb(clock);
+    await db.query(`INSERT INTO games (id, name) VALUES ('g', 'Game')`);
+    const p = await db.query<{ id: string }>(
+      `INSERT INTO players (username, display_name, password_hash, created_at)
+       VALUES ('p', 'P', 'x', $1) RETURNING id`,
+      [T0],
+    );
+    playerId = p.rows[0]!.id;
+  });
+
+  beforeEach(async () => {
+    await db.query('TRUNCATE orders, webhook_events, payments, reservations, offers CASCADE');
+    const o = await db.query<{ id: string }>(
+      `INSERT INTO offers (game_id, name, category, price_cents, opens_at, stock, created_at)
+       VALUES ('g', 'Offer', 'skin', 100, $1, 10, $1) RETURNING id`,
+      [T0],
+    );
+    offerId = o.rows[0]!.id;
+  });
+
+  afterAll(async () => {
+    await db.end();
+  });
+
+  it('re-running migrations applies nothing', async () => {
+    expect(await migrate(db, clock)).toEqual([]);
+  });
+
+  it('allows sold + reserved == stock', async () => {
+    await expect(db.query('UPDATE offers SET reserved = 4, sold = 6 WHERE id = $1', [offerId])).resolves.toBeDefined();
+  });
+
+  it('rejects sold + reserved > stock', async () => {
+    await expect(db.query('UPDATE offers SET reserved = 5, sold = 6 WHERE id = $1', [offerId])).rejects.toThrow(
+      /offers_no_oversell/,
+    );
+  });
+
+  it('rejects negative reserved, sold and stock', async () => {
+    await expect(db.query('UPDATE offers SET reserved = -1 WHERE id = $1', [offerId])).rejects.toThrow(/check/);
+    await expect(db.query('UPDATE offers SET sold = -1 WHERE id = $1', [offerId])).rejects.toThrow(/check/);
+    await expect(db.query('UPDATE offers SET stock = -1 WHERE id = $1', [offerId])).rejects.toThrow(/check/);
+  });
+
+  it('rejects lowering stock below sold + reserved', async () => {
+    await db.query('UPDATE offers SET reserved = 3, sold = 3 WHERE id = $1', [offerId]);
+    await expect(db.query('UPDATE offers SET stock = 5 WHERE id = $1', [offerId])).rejects.toThrow(
+      /offers_no_oversell/,
+    );
+  });
+
+  it('rejects a reservation quantity outside 1-3', async () => {
+    const insert = (qty: number) =>
+      db.query(
+        `INSERT INTO reservations (offer_id, player_id, quantity, status, created_at, expires_at)
+         VALUES ($1, $2, $3, 'active', $4, $5)`,
+        [offerId, playerId, qty, T0, new Date(T0.getTime() + 300_000)],
+      );
+    await expect(insert(0)).rejects.toThrow(/check/);
+    await expect(insert(4)).rejects.toThrow(/check/);
+    await expect(insert(3)).resolves.toBeDefined();
+  });
+
+  it('allows at most one order per reservation and per payment', async () => {
+    const r = await db.query<{ id: string }>(
+      `INSERT INTO reservations (offer_id, player_id, quantity, status, created_at, expires_at, closed_at)
+       VALUES ($1, $2, 1, 'completed', $3, $4, $3) RETURNING id`,
+      [offerId, playerId, T0, new Date(T0.getTime() + 300_000)],
+    );
+    const pay = await db.query<{ id: string }>(
+      `INSERT INTO payments (reservation_id, player_id, amount_cents, status, created_at, updated_at)
+       VALUES ($1, $2, 100, 'succeeded', $3, $3) RETURNING id`,
+      [r.rows[0]!.id, playerId, T0],
+    );
+    const insertOrder = () =>
+      db.query(
+        `INSERT INTO orders (player_id, offer_id, reservation_id, payment_id, quantity, amount_cents, status, created_at)
+         VALUES ($1, $2, $3, $4, 1, 100, 'confirmed', $5)`,
+        [playerId, offerId, r.rows[0]!.id, pay.rows[0]!.id, T0],
+      );
+    await insertOrder();
+    await expect(insertOrder()).rejects.toThrow(/duplicate key/);
+  });
+});

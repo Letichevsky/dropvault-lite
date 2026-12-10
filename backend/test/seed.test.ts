@@ -1,0 +1,64 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { verifyPassword } from '../src/auth/password.js';
+import { FakeClock } from '../src/clock.js';
+import type { Db } from '../src/db/pool.js';
+import { SEED_PLAYERS, seedIfEmpty } from '../src/db/seed.js';
+import { createTestDb } from './helpers/db.js';
+
+const T0 = new Date('2026-12-10T12:00:00.000Z');
+
+describe('seed', () => {
+  const clock = new FakeClock(T0);
+  let db: Db;
+
+  beforeAll(async () => {
+    db = await createTestDb(clock);
+  });
+
+  afterAll(async () => {
+    await db.end();
+  });
+
+  it('seeds an empty database once and skips afterwards', async () => {
+    expect(await seedIfEmpty(db, clock)).toBe(true);
+    expect(await seedIfEmpty(db, clock)).toBe(false);
+    const { rows } = await db.query<{ count: string }>('SELECT count(*) FROM offers');
+    expect(Number(rows[0]!.count)).toBe(40);
+  });
+
+  it('covers 2 games and all 3 categories in each game', async () => {
+    const { rows } = await db.query<{ game_id: string; categories: string[] }>(
+      `SELECT game_id, array_agg(DISTINCT category ORDER BY category) AS categories
+       FROM offers GROUP BY game_id ORDER BY game_id`,
+    );
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.categories).toEqual(['bundle', 'currency_pack', 'skin']);
+  });
+
+  it('times drops relative to the seed clock: some live, some opening within 15 minutes', async () => {
+    const { rows } = await db.query<{ live: string; soon: string }>(
+      `SELECT count(*) FILTER (WHERE opens_at <= $1) AS live,
+              count(*) FILTER (WHERE opens_at > $1 AND opens_at <= $2) AS soon
+       FROM offers`,
+      [T0, new Date(T0.getTime() + 15 * 60_000)],
+    );
+    expect(Number(rows[0]!.live)).toBeGreaterThan(0);
+    expect(Number(rows[0]!.soon)).toBeGreaterThan(0);
+  });
+
+  it('starts every offer with nothing reserved or sold', async () => {
+    const { rows } = await db.query<{ count: string }>('SELECT count(*) FROM offers WHERE reserved <> 0 OR sold <> 0');
+    expect(Number(rows[0]!.count)).toBe(0);
+  });
+
+  it('creates the two test players with working passwords', async () => {
+    const { rows } = await db.query<{ username: string; password_hash: string }>(
+      'SELECT username, password_hash FROM players ORDER BY username',
+    );
+    expect(rows.map((r) => r.username)).toEqual(SEED_PLAYERS.map((p) => p.username));
+    for (const p of SEED_PLAYERS) {
+      const row = rows.find((r) => r.username === p.username)!;
+      expect(await verifyPassword(p.password, row.password_hash)).toBe(true);
+    }
+  });
+});
