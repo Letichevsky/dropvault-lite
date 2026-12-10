@@ -1,0 +1,31 @@
+# Local-only setup. The credentials below are local development values for a
+# throwaway container, not secrets; nothing here talks to external services.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dropvault
+      POSTGRES_PASSWORD: dropvault
+      POSTGRES_DB: dropvault
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dropvault -d dropvault"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: ./backend
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://dropvault:dropvault@db:5432/dropvault
+      RESERVATION_TTL_MINUTES: "5"
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
