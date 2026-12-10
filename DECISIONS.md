@@ -66,9 +66,47 @@ Where reservation state lives and how expiry fires.
 How webhooks are made idempotent, and what happens when a `succeeded` webhook arrives
 after the reservation already expired and the units were resold.
 
-- **Options considered:** _TBD_
-- **Choice:** _TBD_
-- **Trade-off accepted:** _TBD_
+- **Options considered:**
+  - De-duplicate in memory or in a cache with TTL (lost on restart, not atomic with the
+    state change).
+  - Record processed event ids in a table in a separate step (a crash between "applied" and
+    "recorded" double-applies).
+  - Rely only on a unique order per payment (works, but every redelivery runs the full
+    business logic and fails on a constraint).
+  - Late success: always refund; or always confirm and let stock go negative; or re-take
+    stock if free, otherwise mark the order for refund.
+- **Choice:** (`backend/src/payments/webhook.ts`)
+  - **One payment intent per reservation** (`UNIQUE(payments.reservation_id)`, the Stripe
+    PaymentIntent pattern). `failed` is not final: the player pays again on the same intent
+    while the window is open. `succeeded` is final; a `failed` arriving after it is ignored.
+  - **Only the webhook confirms a purchase.** The provider's browser redirect carries the
+    outcome for display only.
+  - **Idempotency in two layers.** (1) `webhook_events.event_id` is the primary key; the
+    event is inserted with `ON CONFLICT DO NOTHING` in the same transaction that applies it,
+    so recorded and applied commit together and a redelivery changes nothing.
+    (2) The payment state machine plus `UNIQUE(orders.payment_id)` and
+    `UNIQUE(orders.reservation_id)`: even a different event saying `succeeded` for the same
+    payment cannot create a second order. Duplicates get `200`, so the provider stops retrying.
+  - **Late success.** Under the offer lock the expired reservation is released first, then
+    the units are taken again with the same conditional `UPDATE` reservation uses
+    (`takeUnits`). Free stock: the order is `confirmed`. Units resold: the order is
+    `refund_required` (paid, no units, refund owed), stock is untouched and shown in
+    My purchases.
+  - **A pending payment never holds units.** Expiry does not look at payments; a webhook
+    that never comes changes nothing.
+  - **Strict input.** Only `succeeded` and `failed` are accepted. Malformed JSON, non-JSON,
+    missing or invalid fields → `400`/`415`; unknown payment → `404`; an event id reused for
+    another payment → `409`. Each is logged and nothing is written.
+  Proof: `test/required/duplicate-webhook.test.ts` (twice, 10 times in parallel, two
+  different events: one order); `test/webhook.test.ts` (retry after failure, late success
+  with and without free stock, pending never blocks expiry, rejected webhooks leave the
+  database unchanged).
+- **Trade-off accepted:** a late payment whose units were resold ends as `refund_required`
+  instead of being honoured. The player is charged and must be refunded (out of scope: no
+  real refunds), but stock is never oversold. Every webhook takes the offer lock, so it
+  queues with reservations of the same offer; redeliveries are filtered out before that
+  lock. The mock provider is not asked to cancel the intent when a reservation expires
+  (a real integration would); the late-success path covers it.
 
 ## AI workflow
 
