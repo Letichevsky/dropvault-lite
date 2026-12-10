@@ -27,8 +27,10 @@ export function HomePage() {
               <div className="aspect-[16/9] bg-ink-800">
                 {g && <img src={g.coverUrl} alt={g.name} className="h-full w-full object-cover" />}
               </div>
-              <div className="flex items-center gap-3 p-3">
-                <div className="h-8 w-8">{g && <img src={g.coinUrl} alt="" className="h-8 w-8" />}</div>
+              {/* A game is marked by its logo and name. Coins are currency and appear only on
+                  coin packs and bonus badges. */}
+              <div className="flex h-14 items-center gap-3 p-3">
+                {g && <img src={g.logoUrl} alt="" className="h-8 w-auto" />}
                 <span className="text-sm text-ink-300">{g ? g.name : ' '}</span>
               </div>
             </li>
