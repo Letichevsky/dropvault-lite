@@ -30,3 +30,9 @@ setting `ASSETS_BASE_URL` to the CDN origin.
 ```bash
 docker compose run --rm --build backend-test
 ```
+
+Mock payment provider tests:
+
+```bash
+docker compose run --rm --build provider-test
+```
