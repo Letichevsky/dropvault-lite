@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifyPassword } from '../src/auth/password.js';
 import { FakeClock } from '../src/clock.js';
 import type { Db } from '../src/db/pool.js';
-import { SEED_PLAYERS, seedIfEmpty } from '../src/db/seed.js';
+import { SEED_ADMIN, SEED_PLAYERS, seedIfEmpty } from '../src/db/seed.js';
 import { createTestDb } from './helpers/db.js';
 
 const T0 = new Date('2026-12-10T12:00:00.000Z');
@@ -90,12 +90,16 @@ describe('seed', () => {
     expect(Number(rows[0]!.count)).toBe(0);
   });
 
-  it('creates the two test players with working passwords', async () => {
-    const { rows } = await db.query<{ username: string; password_hash: string }>(
-      'SELECT username, password_hash FROM players ORDER BY username',
+  it('creates the two test players and one admin, with working passwords and the right roles', async () => {
+    const { rows } = await db.query<{ username: string; password_hash: string; role: string }>(
+      'SELECT username, password_hash, role FROM players ORDER BY username',
     );
-    expect(rows.map((r) => r.username)).toEqual(SEED_PLAYERS.map((p) => p.username));
-    for (const p of SEED_PLAYERS) {
+    expect(rows.map((r) => [r.username, r.role])).toEqual([
+      ['admin', 'admin'],
+      ['alice', 'player'],
+      ['bob', 'player'],
+    ]);
+    for (const p of [...SEED_PLAYERS, SEED_ADMIN]) {
       const row = rows.find((r) => r.username === p.username)!;
       expect(await verifyPassword(p.password, row.password_hash)).toBe(true);
     }

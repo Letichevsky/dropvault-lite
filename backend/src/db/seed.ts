@@ -30,6 +30,9 @@ export const SEED_PLAYERS = [
   { username: 'bob', displayName: 'Bob', password: 'bob-pass' },
 ] as const;
 
+/** The admin account for the admin page (README). Not one of the two players. */
+export const SEED_ADMIN = { username: 'admin', displayName: 'Admin', password: 'admin-pass' } as const;
+
 interface SeedOffer {
   gameId: GameId;
   /** Make, model and generation live in the name: search is by name (brief 2.1). */
@@ -121,8 +124,12 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
   if (await hasData(db)) return false;
 
   const now = clock.now();
+  const accounts = [
+    ...SEED_PLAYERS.map((p) => ({ ...p, role: 'player' as const })),
+    { ...SEED_ADMIN, role: 'admin' as const },
+  ];
   const players = await Promise.all(
-    SEED_PLAYERS.map(async (p) => ({ ...p, passwordHash: await hashPassword(p.password) })),
+    accounts.map(async (p) => ({ ...p, passwordHash: await hashPassword(p.password) })),
   );
 
   const client = await db.connect();
@@ -147,9 +154,15 @@ export async function seedIfEmpty(db: Db, clock: Clock): Promise<boolean> {
       ],
     );
     await client.query(
-      `INSERT INTO players (username, display_name, password_hash, created_at)
-       SELECT u, d, h, $4 FROM unnest($1::text[], $2::text[], $3::text[]) AS t(u, d, h)`,
-      [players.map((p) => p.username), players.map((p) => p.displayName), players.map((p) => p.passwordHash), now],
+      `INSERT INTO players (username, display_name, password_hash, role, created_at)
+       SELECT u, d, h, r, $5 FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) AS t(u, d, h, r)`,
+      [
+        players.map((p) => p.username),
+        players.map((p) => p.displayName),
+        players.map((p) => p.passwordHash),
+        players.map((p) => p.role),
+        now,
+      ],
     );
     await client.query(
       `INSERT INTO offers (game_id, name, category, price_cents, image_url, opens_at, stock, coins, created_at)
