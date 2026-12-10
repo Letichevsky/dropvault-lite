@@ -42,6 +42,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Come back after a crash (e.g. the database was briefly unreachable at startup).
+    restart: unless-stopped
+    # SIGKILL after this; the app's own shutdown deadline (8 s) stays below it.
+    stop_grace_period: 10s
 
   # Mock payment provider: pay page for the browser, webhooks to the backend.
   provider:
@@ -58,6 +62,8 @@ services:
       - "4000:4000"
     depends_on:
       - backend
+    restart: unless-stopped
+    stop_grace_period: 10s
 
   # All test suites (backend incl. the required tests, mock provider), on demand:
   #   docker compose run --rm --build tests
