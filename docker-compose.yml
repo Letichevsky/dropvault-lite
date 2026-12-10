@@ -32,6 +32,21 @@ services:
       db:
         condition: service_healthy
 
+  # Mock payment provider: pay page for the browser, webhooks to the backend.
+  provider:
+    build:
+      context: ./provider
+      target: runtime
+    environment:
+      PORT: "4000"
+      MERCHANT_WEBHOOK_URL: http://backend:3000/api/webhooks/payments
+      # The store's frontend; browser redirects after payment may only go there.
+      ALLOWED_RETURN_ORIGINS: http://localhost:8080
+    ports:
+      - "4000:4000"
+    depends_on:
+      - backend
+
   # Test runner, started only on demand:
   #   docker compose run --rm --build backend-test
   backend-test:
@@ -44,6 +59,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Mock provider tests (no database needed):
+  #   docker compose run --rm --build provider-test
+  provider-test:
+    profiles: ["test"]
+    build:
+      context: ./provider
+      target: test
 
 volumes:
   db-data:
