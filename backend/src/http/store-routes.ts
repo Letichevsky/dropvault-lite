@@ -7,7 +7,14 @@ import type { Db } from '../db/pool.js';
 import { startCheckout } from '../payments/checkout.js';
 import { buildPayUrl } from '../payments/pay-url.js';
 import { reserve } from '../reservations/service.js';
-import { findPlayerPayment, findPlayerReservation, listPlayerPurchases } from '../store/queries.js';
+import { MAX_UNITS_PER_PLAYER } from '../inventory/limits.js';
+import {
+  findPlayerPayment,
+  findPlayerReservation,
+  listActiveReservations,
+  listOwnedUnits,
+  listPlayerPurchases,
+} from '../store/queries.js';
 import { currentPlayer, requirePlayer } from './session.js';
 
 /*
@@ -103,6 +110,23 @@ export function registerStoreRoutes(app: FastifyInstance, deps: { db: Db; clock:
     const payment = await findPlayerPayment(db, { paymentId: request.params.id, playerId: currentPlayer(request).id });
     if (!payment) return reply.code(404).send(notFound);
     return { payment };
+  });
+
+  // The current player's active reservations (My purchases, the header counter, and the
+  // offer cards), plus units already owned per offer for the per-player limit. Both are
+  // small (at most one row per offer). Read one after the other: two short indexed queries,
+  // without taking a second pooled connection for a request every logged-in page makes.
+  app.get('/api/me/reservations', auth, async (request) => {
+    const playerId = currentPlayer(request).id;
+    const now = clock.now();
+    const reservations = await listActiveReservations(db, { playerId, now });
+    const owned = await listOwnedUnits(db, playerId);
+    return {
+      reservations: reservations.map(({ imagePath, ...r }) => ({ ...r, imageUrl: assetUrl(config.assetsBaseUrl, imagePath) })),
+      ownedUnits: owned,
+      maxUnitsPerOffer: MAX_UNITS_PER_PLAYER,
+      serverTime: now,
+    };
   });
 
   // My purchases: only the current player's orders, newest first, keyset-paginated.
