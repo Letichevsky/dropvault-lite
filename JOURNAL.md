@@ -173,6 +173,18 @@ in `DECISIONS.md`).
 - **2026-12-10. Layering (from the same review).** Player read queries moved from
   `store-routes.ts` into `store/queries.ts`; one shared `isUuid` instead of copies.
   Routes now only parse, call a service or a query, and shape the response.
+- **2026-12-10. Webhook timestamp tolerance stays at 300 s** (Stripe's default). Replay inside
+  the window is harmless (event ids are idempotent, the body cannot change); the window
+  bounds clock skew and how long event ids must be remembered. A much smaller window would
+  reject legitimate webhooks on clock skew; the provider now retries 401 for that reason.
+- **2026-12-10. Nothing waits forever (`fix/timeouts`).** Pool: `query_timeout` 15 s (client
+  side, above `statement_timeout` 10 s), TCP keepalive, `idle_in_transaction_session_timeout`
+  15 s. HTTP: request timeout 30 s (slowloris). Shutdown: steps run once, in order, isolated,
+  with an 8 s hard deadline below Docker's 10 s grace; SSE streams must end in a `preClose`
+  hook. Provider: shutdown deadline, retries 401, reads every response body. Tests: explicit
+  Vitest timeouts and a hard per-suite limit in `scripts/run-tests.sh`. Compose: restart
+  `unless-stopped`, explicit `stop_grace_period`. No durable delivery queue in the mock
+  provider (README says a real one would have it).
 
 ## Problems and solutions
 
@@ -194,6 +206,18 @@ in `DECISIONS.md`).
   `SOLD_OUT` on a second reserve, because the stock check ran before the insert that hits the
   unique index. Found by the new HTTP route test. Fix: under the offer lock, check for the
   player's active reservation before taking stock; the index stays as the last layer.
+- **2026-12-10. Fastify's `requestTimeout` had no effect on Node 24.** Node enforces the
+  request timeout only when it is passed to `http.createServer`; Fastify sets
+  `server.requestTimeout` afterwards (default 0), which neither enables it nor keeps a value
+  passed earlier. Found because the new slowloris test failed. Isolated with plain Node
+  probes, fixed by setting the value both in Fastify's `http` options and in `requestTimeout`.
+- **2026-12-10. Vitest does not bound loading a test file.** A file whose top-level code never
+  finishes hangs the whole run (tests and hooks are bounded, that is not). Found by
+  experiment; fixed with an outer per-suite `timeout` and proven with a hanging file
+  (fails after the limit with exit 143).
+- **2026-12-10. `kill -9 1` inside a container does nothing.** The kernel ignores signals to
+  PID 1 that it has no handler for, even SIGKILL from inside, so it is not a crash
+  simulation. The restart policy was verified by letting the process exit on its own.
 
 ## AI mistakes caught
 
@@ -258,3 +282,16 @@ in `DECISIONS.md`).
   and each check was disabled once to confirm its tests fail. Rule added to `CLAUDE.md`:
   every server-to-server endpoint is authenticated, and nothing that passes through the
   browser is trusted for money.
+- **2026-12-10. Several hang points, found from the user's question "can the test command
+  hang?"** (not by Claude's own review). Claude had bounded statements and pool waits but not:
+  an unreachable database (no client-side `query_timeout`), a transaction left open, a slow
+  request body, shutdown (no deadline, `app.close()` waits for every request, a second
+  SIGTERM ran it twice), the provider waiting ~45 s for retries on shutdown and dropping
+  webhooks on 401, and the test command itself. The audit was done by experiment (Vitest
+  hang cases, Fastify/Node timeouts, a lock-wait probe) and every fix has a test and a
+  mutation check.
+- **2026-12-10. A mutation run erased uncommitted work.** Claude's mutation script restores a
+  file with `git checkout`; it ran on `pool.ts` before that file was committed, so the restore
+  brought back the old version and the new code was lost. Noticed in the next run (pattern
+  not found) and from `git status`. Rewritten from the session, committed, re-run. The script
+  now refuses to mutate a file with uncommitted changes, and the rule is: commit, then mutate.

@@ -102,6 +102,8 @@ invariants and must be covered by tests.
 - All tests in Docker (backend incl. required tests + provider; backend uses the separate `dropvault_test` DB):
   `docker compose run --rm --build tests`
 - One suite only: `docker compose run --rm --build tests npm --prefix backend test` (or `provider`)
+- Each suite has a hard limit (`SUITE_TIMEOUT_SECONDS`, default 300) in `scripts/run-tests.sh`.
+- Mutation checks: commit first, then mutate (restoring uses `git checkout`).
 - Mock provider pay page: `http://localhost:4000/pay/<payment-id>?amount_cents=..&description=..&return_url=..`
 - Reset all data (re-seed, re-create test DB): `docker compose down -v`
 - Backend locally (from `backend/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`
