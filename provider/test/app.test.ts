@@ -34,6 +34,7 @@ describe('mock provider', () => {
     expect(res.body).toContain('$19.99');
     expect(res.body).toContain('value="succeeded"');
     expect(res.body).toContain('value="failed"');
+    expect(res.body).toContain('Pay (deliver webhook twice, demo)');
     expect(res.headers['content-security-policy']).toContain("default-src 'none'");
   });
 
@@ -71,6 +72,16 @@ describe('mock provider', () => {
     expect((await page({})).statusCode).toBe(409);
     expect(sent.map((e) => e.status)).toEqual(['failed', 'succeeded']);
     expect(new Set(sent.map((e) => e.event_id)).size).toBe(2);
+  });
+
+  it('demo button: one success, the same event delivered twice', async () => {
+    const res = await pay('succeeded_twice');
+    expect(res.statusCode).toBe(303);
+    expect(new URL(res.headers.location as string).searchParams.get('redirect_status')).toBe('succeeded');
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toEqual(sent[1]);
+    expect(sent[0]).toMatchObject({ payment_id: PAYMENT, status: 'succeeded' });
+    expect((await pay('succeeded')).statusCode).toBe(409);
   });
 
   it('rejects an unknown outcome', async () => {
