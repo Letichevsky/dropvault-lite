@@ -49,9 +49,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           syncServerClock(event.data.serverTime);
           liveStock.clear();
           const connectedAt = Date.now();
-          // Data loaded before the stream was there, or still loading from before, may have
-          // missed changes: re-fetch exactly those.
-          const missedSomething = (q: Query) => q.state.fetchStatus === 'fetching' || q.state.dataUpdatedAt < connectedAt;
+          // Data loaded before the stream was there (or in the same millisecond), or still
+          // loading from before, may have missed changes: re-fetch exactly those.
+          const missedSomething = (q: Query) => q.state.fetchStatus === 'fetching' || q.state.dataUpdatedAt <= connectedAt;
           void qc.invalidateQueries({ queryKey: queryKeys.offers, predicate: missedSomething });
           if (event.type === 'resync') {
             void qc.invalidateQueries({ queryKey: ['payment'] });
